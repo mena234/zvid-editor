@@ -6,7 +6,7 @@ design by hand can be automated through the API afterwards.
 
 ```bash
 npm install
-npm run dev        # → http://localhost:3000
+npm run dev        # → http://localhost:3003
 npm test           # schema round-trip tests over the bundled examples
 ```
 
@@ -53,7 +53,7 @@ npm test           # schema round-trip tests over the bundled examples
   (orch `/api/templates`, plan-validated at save time). The cloud-project
   link survives reloads via `zvid-cloud-project` in localStorage and is
   cleared by New/Import/Examples. `NUXT_PUBLIC_DASH_URL` points the
-  register/dashboard links (default `http://localhost:3002`). Dashboard deep
+  register/dashboard links (default `http://localhost:3001`). Dashboard deep
   links open saved work directly: `/?project=prj_…` (cloud project, linked
   for in-place saving) and `/?template=tpl_…` (template JSON, unlinked); the
   query is stripped after loading.
