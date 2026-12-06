@@ -14,6 +14,69 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('saved design pagination', () => {
+  it('preserves a save before opening the library and still fetches the complete first page', async () => {
+    const store = useDesignsStore()
+    const [added, existing] = rows(0, 2)
+    fetchMock.mockResolvedValueOnce({ design: added })
+    await store.save({} as any, 'New design')
+    expect(store.items).toEqual([added])
+    expect(store.total).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockResolvedValueOnce(page([added, existing], 2))
+    await store.load()
+    expect(store.items).toEqual([added, existing])
+    expect(store.total).toBe(2)
+    await store.load()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a confirmed deletion visible across a failed pagination refresh and late next page', async () => {
+    const store = useDesignsStore()
+    fetchMock.mockResolvedValueOnce(page(rows(1, 50)))
+    await store.load()
+    let finish!: (value: unknown) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const staleRead = store.loadMore()
+    fetchMock.mockResolvedValueOnce({ success: true }).mockRejectedValueOnce(new Error('Offline'))
+    await store.remove('d_2')
+    finish(page(rows(51, 3)))
+    await staleRead
+    expect(store.items?.map(item => item.id)).toEqual(rows(1, 50).map(item => item.id).filter(id => id !== 'd_2'))
+    expect(store.total).toBe(52)
+    expect(store.error).toBe('Offline')
+    expect(store.hasMore).toBe(false)
+
+    const corrected = [rows(1, 1)[0], ...rows(3, 49)]
+    fetchMock.mockResolvedValueOnce(page(corrected, 52))
+    await store.load()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/designs', { query: { page: 1, limit: 50 } })
+    expect(store.items).toEqual(corrected)
+    expect(store.hasMore).toBe(true)
+    expect(store.error).toBeNull()
+  })
+
+  it('ignores a save and a delete that finish after switching accounts', async () => {
+    const store = useDesignsStore()
+    const [saved] = rows(1, 1)
+    let finishSave!: (value: unknown) => void
+    let finishDelete!: (value: unknown) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finishSave = resolve }))
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finishDelete = resolve }))
+    const saving = store.save({} as any, 'Old account')
+    const deleting = store.remove('d_1')
+    store.reset()
+    fetchMock.mockResolvedValueOnce(page([saved], 1))
+    await store.load()
+    finishSave({ design: rows(2, 1)[0] })
+    finishDelete({ success: true })
+    await expect(saving).resolves.toBeNull()
+    await deleting
+    expect(store.items).toEqual([saved])
+    expect(store.total).toBe(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('loads only one bounded page, preserves it during failure, and retries the same next page', async () => {
     fetchMock.mockResolvedValueOnce(page(rows(1, 50)))
     const store = useDesignsStore()

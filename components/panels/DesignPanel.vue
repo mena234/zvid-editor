@@ -123,7 +123,7 @@ function openSignIn() {
         here for every project.
       </p>
 
-      <div v-else class="design-grid">
+      <div v-if="!designs.authRequired && savedDesigns.length" class="design-grid">
         <div
           v-for="d in savedDesigns"
           :key="d.id"

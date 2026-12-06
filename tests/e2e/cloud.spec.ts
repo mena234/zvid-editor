@@ -735,6 +735,41 @@ test('uploads logged out: sign-in hint instead of the upload button', async ({
 
 /* ================= 11: designs ================= */
 
+test('designs: the remaining designs stay visible when the refresh after a deletion fails', async ({ page }) => {
+  await resetMockOrch({ designs: [seedDesign] })
+  let rows = Array.from({ length: 51 }, (_, i) => ({
+    ...seedDesign, id: `dsn_${i + 1}`, name: `Saved design ${i + 1}`,
+  }))
+  let failRefresh = false
+  await page.route('**/api/designs?*', route => {
+    if (failRefresh) return route.fulfill({ status: 503, json: { statusMessage: 'Library unavailable' } })
+    return route.fulfill({
+      json: { designs: rows.slice(0, 50), pagination: { total: rows.length, totalPages: Math.ceil(rows.length / 50) } },
+    })
+  })
+  await openEditor(page, { authed: true })
+  await waitBridge(page, 't.auth.loaded && !!t.auth.user')
+  await page.locator('.rail-tab[title="Design"]').click()
+  const cards = page.locator('.design-grid .design-card')
+  await expect(cards).toHaveCount(50)
+  failRefresh = true
+  page.once('dialog', dialog => dialog.accept())
+  await cards.first().hover()
+  await cards.first().getByTitle('Delete design').click()
+  const retry = page.locator('.design-panel').getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(cards).toHaveCount(49)
+  await expect(cards.first().locator('.design-name')).toHaveText('Saved design 2')
+  await expect.poll(async () => (await callsTo('/api/designs/dsn_1', 'DELETE')).length).toBe(1)
+
+  rows = rows.slice(1)
+  failRefresh = false
+  await retry.click()
+  await expect(cards).toHaveCount(50)
+  await expect(cards.last().locator('.design-name')).toHaveText('Saved design 51')
+  await expect(retry).toHaveCount(0)
+})
+
 test('designs: seeded design renders with preview, inserts a designer TEXT visual, deletes', async ({
   page,
 }) => {

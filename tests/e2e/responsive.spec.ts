@@ -14,6 +14,24 @@ async function fits(page: Page, locator: Locator) {
 
 test.beforeEach(async () => { await resetMockOrch() })
 
+test('the project name, Learn and account actions remain usable around the tablet breakpoint', async ({ page }) => {
+  await openEditor(page)
+  const toolbar = page.locator('.topbar')
+  const name = toolbar.getByRole('textbox', { name: 'Project name', exact: true })
+  const learn = toolbar.getByRole('button', { name: 'Learn', exact: true })
+  const signIn = toolbar.getByRole('button', { name: 'Sign in', exact: true })
+  for (const width of [639, 640, 641, 768, 799, 800, 801, 820]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const control of [name, learn, signIn]) {
+      await fits(page, control)
+      await control.click({ trial: true })
+    }
+    const bounds = await name.boundingBox()
+    expect(bounds!.width).toBeGreaterThan(35)
+    await fits(page, toolbar.locator('.account'))
+  }
+})
+
 test('essential controls and workspace fit phones, tablets and laptops', async ({ page }, info) => {
   await openEditor(page)
   for (const [width, height] of [[1920,1080], [1440,900], [1366,768], [1280,720], [1024,768], [820,1180], [768,1024], [640,800], [414,896], [375,812], [320,640], [844,390]]) {
@@ -86,8 +104,10 @@ test('account menu and image mode fit a touch viewport', async ({ page }, info) 
   await page.setViewportSize({ width: 375, height: 667 })
   await openEditor(page, { authed: true, query: '?type=image' })
   await page.locator('.account .avatar').click()
+  await expect(page.locator('.account .avatar')).toBeFocused()
   await fits(page, page.locator('.account .menu'))
   await page.keyboard.press('Escape')
+  await expect(page.locator('.account .menu')).toHaveCount(0)
   await expect(page.locator('.account .avatar')).toBeFocused()
   await expect(page.locator('.tl-panel')).toHaveCount(0)
   await fits(page, page.locator('.stage-frame'))

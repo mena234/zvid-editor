@@ -621,7 +621,7 @@ function setResolution(e: Event) {
   font-size: 10px;
   color: var(--text-3);
 }
-@media (min-width: 40rem) {
+@media (min-width: 50rem) {
   .name-input { font-size: 13px; }
   .topbar {
     grid-template-columns: minmax(120px, 1fr) auto auto auto auto;

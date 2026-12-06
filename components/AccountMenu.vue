@@ -30,6 +30,13 @@ function closeMenu() {
   toggle.value?.focus()
 }
 
+function toggleMenu() {
+  open.value = !open.value
+  // WebKit can activate a button by pointer without focusing it. Keep
+  // keyboard events inside the account menu after it opens.
+  toggle.value?.focus({ preventScroll: true })
+}
+
 function signIn() {
   editor.postAuthModal = null
   editor.openModal('auth')
@@ -75,7 +82,7 @@ function run(action: () => void) {
         :aria-label="`Account for ${auth.user.email}`"
         :aria-expanded="open"
         aria-controls="account-menu"
-        @click="open = !open"
+        @click="toggleMenu"
       >
         {{ auth.initials }}
       </button>
