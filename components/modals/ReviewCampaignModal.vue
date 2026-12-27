@@ -7,6 +7,7 @@ import type { ReviewRewardKind } from '~/types/reviewCampaign'
 const auth = useAuthStore()
 const campaign = useReviewCampaignStore()
 const feedback = ref('')
+const reasons = ref<string[]>([])
 let frame = 0
 onMounted(() => {
   if (campaign.source === 'manual' || campaign.view !== 'question') return
@@ -66,7 +67,7 @@ function onEmailClick(kind: ReviewRewardKind) {
   <UiModal :title="title" width="620px" @close="campaign.close()">
     <div class="review-content" :aria-busy="campaign.busy">
       <template v-if="campaign.view === 'question'">
-        <p class="intro">Would you recommend Zvid?</p>
+        <p class="intro">Would you recommend Zvid to others?</p>
         <p class="hint">We would love to hear what is working for you and what we can improve.</p>
         <div class="actions">
           <button class="btn primary choice" :disabled="campaign.busy" @click="campaign.answer('yes')">Yes</button>
@@ -77,12 +78,18 @@ function onEmailClick(kind: ReviewRewardKind) {
 
       <template v-else-if="campaign.view === 'feedback'">
         <p class="intro">Thanks for telling us. Your feedback helps us improve.</p>
-        <form class="feedback-form" @submit.prevent="campaign.saveFeedback(feedback)">
-          <label for="review-campaign-feedback">Tell us about your experience</label>
-          <textarea id="review-campaign-feedback" v-model="feedback" class="ctl" rows="5" maxlength="4000" required placeholder="What did you try to create, and what could have worked better?" />
+        <form class="feedback-form" @submit.prevent="campaign.saveFeedback(feedback, reasons)">
+          <fieldset v-if="config?.feedbackReasons?.length" class="reason-options" :disabled="campaign.busy">
+            <legend>What could we improve? Choose any that apply.</legend>
+            <label v-for="option in config.feedbackReasons" :key="option.id">
+              <input v-model="reasons" type="checkbox" :value="option.id" /> {{ option.label }}
+            </label>
+          </fieldset>
+          <label for="review-campaign-feedback">Comment (optional)</label>
+          <textarea id="review-campaign-feedback" v-model="feedback" class="ctl" rows="3" maxlength="4000" data-clarity-mask="true" placeholder="What would make Zvid more useful for you?" />
           <div class="actions">
-            <button class="btn primary" type="submit" :disabled="campaign.busy || !feedback.trim()">Send feedback</button>
-            <button class="btn ghost" type="button" :disabled="campaign.busy" @click="campaign.view = 'rewards'">See review rewards</button>
+            <button class="btn primary" type="submit" :disabled="campaign.busy || (!feedback.trim() && !reasons.length)">Send feedback</button>
+            <button class="btn ghost" type="button" :disabled="campaign.busy" @click="campaign.view = 'rewards'">Skip</button>
           </div>
         </form>
         <p class="hint">Need help with a project? Visit <a href="https://zvid.io/contact" target="_blank" rel="noopener noreferrer">https://zvid.io/contact</a>.</p>
@@ -144,6 +151,9 @@ function onEmailClick(kind: ReviewRewardKind) {
 </template>
 
 <style scoped>
+.reason-options { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; border: 0; min-width: 0; }
+.reason-options legend { margin-bottom: 10px; }
+.reason-options label { display: inline-flex; align-items: center; gap: 6px; border-radius: 16px; background: var(--bg-3); padding: 7px 10px; cursor: pointer; }
 .review-content { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
 .review-content p { margin: 0; line-height: 1.6; }
 .intro { font-size: 14px; color: var(--text-0); }

@@ -164,6 +164,27 @@ describe('editor review campaign', () => {
     expect(campaign.error).toBe('')
   })
 
+  it('accepts one or more reasons without requiring a comment', async () => {
+    const campaign = useReviewCampaignStore()
+    await campaign.show(true)
+    fetch.mockResolvedValue(snapshot({ state: { ...snapshot().state, answer: 'no' } }))
+    await campaign.answer('no')
+    expect(campaign.view).toBe('feedback')
+    expect(fetch.mock.calls.at(-1)?.[1].body).toMatchObject({ action: 'answer', answer: 'no' })
+    expect(await campaign.saveFeedback(' ', ['video_quality', 'other'])).toBe(true)
+    const body = fetch.mock.calls.at(-1)?.[1].body
+    expect(body.reasons).toEqual(['video_quality', 'other'])
+    expect(body.feedback).toBeUndefined()
+  })
+
+  it('honors an answer already saved from an inline card in another tab', async () => {
+    const campaign = useReviewCampaignStore()
+    await campaign.show(false)
+    fetch.mockResolvedValue(snapshot({ state: { ...snapshot().state, answer: 'yes' } }))
+    await campaign.answer('no')
+    expect(campaign.view).toBe('rewards')
+  })
+
   it('rejects whitespace and oversized feedback, but accepts 4000 characters', async () => {
     const campaign = useReviewCampaignStore()
     await campaign.show(true)

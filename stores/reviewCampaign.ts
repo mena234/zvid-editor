@@ -142,13 +142,18 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
 
     async answer(answer: 'yes' | 'no') {
       if (await this.mutate({ action: 'answer', answer })) {
-        this.view = answer === 'yes' ? 'rewards' : 'feedback'
+        this.view = this.snapshot?.state.answer === 'no' ? 'feedback' : 'rewards'
       }
     },
 
-    async saveFeedback(feedback: string) {
-      if (!feedback.trim() || feedback.trim().length > 4000) return false
-      if (!await this.mutate({ action: 'feedback', feedback: feedback.trim() })) return false
+    async saveFeedback(feedback: string, reasons: string[] = []) {
+      const text = feedback.trim()
+      if ((!text && !reasons.length) || text.length > 4000) return false
+      if (!await this.mutate({
+        action: 'feedback',
+        ...(text && { feedback: text }),
+        ...(reasons.length && { reasons: [...reasons] }),
+      })) return false
       this.feedbackSaved = true
       this.view = 'rewards'
       return true

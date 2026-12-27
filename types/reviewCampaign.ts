@@ -17,6 +17,7 @@ export interface ReviewCampaignSnapshot {
     videoPublicationConsent?: boolean
   }
   config: {
+    feedbackReasons?: { id: string; label: string }[]
     g2Url: string
     contactEmail: string
     g2Credits: number
