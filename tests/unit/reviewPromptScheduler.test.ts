@@ -5,7 +5,7 @@ describe('review prompt timing', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('needs an output interaction and five idle seconds after the results close', async () => {
+  it('needs an output interaction and two idle seconds after the results close', async () => {
     let resultsOpen = true
     const show = vi.fn(async () => {})
     const scheduler = createReviewPromptScheduler({ isSafe: () => !resultsOpen, show })
@@ -16,7 +16,7 @@ describe('review prompt timing', () => {
     expect(show).not.toHaveBeenCalled()
     resultsOpen = false
     scheduler.activity()
-    await vi.advanceTimersByTimeAsync(4500)
+    await vi.advanceTimersByTimeAsync(1500)
     expect(show).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(500)
     expect(show).toHaveBeenCalledTimes(1)
@@ -29,16 +29,16 @@ describe('review prompt timing', () => {
     const show = vi.fn(async () => {})
     const scheduler = createReviewPromptScheduler({ isSafe: () => safe, show })
     scheduler.queue()
-    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(1500)
     scheduler.activity()
-    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(1500)
     expect(show).not.toHaveBeenCalled()
     safe = false
     await vi.advanceTimersByTimeAsync(10_000)
     expect(show).not.toHaveBeenCalled()
     safe = true
     scheduler.activity()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(show).toHaveBeenCalledTimes(1)
   })
 
@@ -60,9 +60,9 @@ describe('review prompt timing', () => {
     const show = vi.fn(async () => {})
     const scheduler = createReviewPromptScheduler({ isSafe: () => true, show })
     scheduler.queue()
-    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(1500)
     scheduler.queue()
-    await vi.advanceTimersByTimeAsync(4999)
+    await vi.advanceTimersByTimeAsync(1999)
     expect(show).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(show).toHaveBeenCalledTimes(1)
@@ -80,7 +80,7 @@ describe('review prompt timing', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(show).not.toHaveBeenCalled()
     scheduler.queue()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(show).toHaveBeenCalledTimes(1)
   })
 })

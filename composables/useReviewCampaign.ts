@@ -3,7 +3,7 @@ import { useAuthStore } from '~/stores/auth'
 import { useEditorStore } from '~/stores/editor'
 import { useTourStore } from '~/stores/tour'
 import { useReviewCampaignStore } from '~/stores/reviewCampaign'
-import { createReviewPromptScheduler } from '~/utils/reviewPromptScheduler'
+import { createReviewPromptScheduler, REVIEW_PAUSE_MS } from '~/utils/reviewPromptScheduler'
 
 /** Mounted once by the shell. All trigger surfaces share this account state. */
 export function useReviewCampaign() {
@@ -13,6 +13,13 @@ export function useReviewCampaign() {
   const campaign = useReviewCampaignStore()
   let lastActivityAt = Date.now()
   let pointerHeld = false
+  let trigger: 'editor_output' | 'editor_eligible' = 'editor_output'
+  let interval: ReturnType<typeof setInterval> | undefined
+
+  // Jobs submitted through the API or another tab have no local render event.
+  function recheckEligibility() {
+    if (auth.user && !document.hidden && document.hasFocus()) void campaign.refresh()
+  }
 
   function isSafe() {
     if (typeof document === 'undefined') return false
@@ -30,7 +37,7 @@ export function useReviewCampaign() {
 
   const scheduler = createReviewPromptScheduler({
     isSafe,
-    show: () => campaign.show(false, () => isSafe() && Date.now() - lastActivityAt >= 5000),
+    show: () => campaign.show(false, () => isSafe() && Date.now() - lastActivityAt >= REVIEW_PAUSE_MS, trigger),
   })
   const onActivity = () => {
     lastActivityAt = Date.now()
@@ -39,14 +46,23 @@ export function useReviewCampaign() {
   const onPointerDown = () => { pointerHeld = true; onActivity() }
   const onPointerUp = () => { pointerHeld = false; onActivity() }
   const onBlur = () => { pointerHeld = false; onActivity() }
+  const onFocus = () => { onActivity(); recheckEligibility() }
 
   watch(() => auth.user ? String(auth.user.id ?? auth.user.email) : '', () => {
     scheduler.cancel()
     campaign.syncAccount()
     if (auth.user) void campaign.refresh()
   }, { immediate: true, flush: 'sync' })
+  watch(() => campaign.snapshot, (next, previous) => {
+    if (previous?.eligible !== false || !next?.eligible || !next.canPrompt || campaign.dismissedThisSession) return
+    trigger = 'editor_eligible'
+    scheduler.queue()
+  }, { flush: 'sync' })
   watch(() => campaign.outputInteraction, (count) => {
-    if (count && auth.user) scheduler.queue()
+    if (count && auth.user) {
+      trigger = 'editor_output'
+      scheduler.queue()
+    }
   }, { flush: 'sync' })
   watch(() => editor.modal, () => {
     onActivity()
@@ -54,29 +70,29 @@ export function useReviewCampaign() {
   }, { flush: 'sync' })
 
   onMounted(() => {
+    interval = setInterval(recheckEligibility, 15_000)
     document.addEventListener('keydown', onActivity, true)
     document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('pointermove', onActivity, { capture: true, passive: true })
     document.addEventListener('pointerup', onPointerUp, true)
     document.addEventListener('pointercancel', onPointerUp, true)
     document.addEventListener('wheel', onActivity, { capture: true, passive: true })
     document.addEventListener('scroll', onActivity, { capture: true, passive: true })
     document.addEventListener('visibilitychange', onActivity)
     window.addEventListener('blur', onBlur)
-    window.addEventListener('focus', onActivity)
+    window.addEventListener('focus', onFocus)
   })
   onBeforeUnmount(() => {
+    clearInterval(interval)
     scheduler.cancel()
     document.removeEventListener('keydown', onActivity, true)
     document.removeEventListener('pointerdown', onPointerDown, true)
-    document.removeEventListener('pointermove', onActivity, true)
     document.removeEventListener('pointerup', onPointerUp, true)
     document.removeEventListener('pointercancel', onPointerUp, true)
     document.removeEventListener('wheel', onActivity, true)
     document.removeEventListener('scroll', onActivity, true)
     document.removeEventListener('visibilitychange', onActivity)
     window.removeEventListener('blur', onBlur)
-    window.removeEventListener('focus', onActivity)
+    window.removeEventListener('focus', onFocus)
   })
   return campaign
 }

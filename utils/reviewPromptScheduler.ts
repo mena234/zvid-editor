@@ -1,7 +1,9 @@
 /**
- * An output interaction creates a single opportunity, never a render-complete
- * event. Wait for five uninterrupted idle seconds after the result is closed.
+ * Newly eligible users and output interactions share one opportunity.
+ * Wait for a short pause after any open modal closes.
  */
+export const REVIEW_PAUSE_MS = 2000
+
 export function createReviewPromptScheduler(options: {
   isSafe: () => boolean
   show: () => Promise<void>
@@ -9,7 +11,7 @@ export function createReviewPromptScheduler(options: {
   idleMs?: number
 }) {
   const now = options.now ?? Date.now
-  const idleMs = options.idleMs ?? 5000
+  const idleMs = options.idleMs ?? REVIEW_PAUSE_MS
   let timer: ReturnType<typeof setTimeout> | null = null
   let queued = false
   let idleSince = 0

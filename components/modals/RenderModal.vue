@@ -243,6 +243,8 @@ async function start() {
   creditsReserved.value = ack.creditsReserved ?? null
   status.value = 'queued'
   startPolling()
+  // Accepted video jobs count immediately, including attempts that later fail.
+  if (!isImage.value) void reviewCampaign.refresh()
 
   const mine = (data: any) => data?.taskId === taskId.value
 

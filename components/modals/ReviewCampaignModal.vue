@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 import { useReviewCampaignStore } from '~/stores/reviewCampaign'
 import type { ReviewRewardKind } from '~/types/reviewCampaign'
@@ -7,6 +7,20 @@ import type { ReviewRewardKind } from '~/types/reviewCampaign'
 const auth = useAuthStore()
 const campaign = useReviewCampaignStore()
 const feedback = ref('')
+let frame = 0
+onMounted(() => {
+  if (campaign.source === 'manual' || campaign.view !== 'question') return
+  frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      if (document.hidden || !document.hasFocus()) {
+        void campaign.close(false, true)
+        return
+      }
+      void campaign.request({ action: 'impression' }).catch(() => {})
+    })
+  })
+})
+onBeforeUnmount(() => cancelAnimationFrame(frame))
 const publicationConsent = ref(false)
 const emailOpened = ref({ g2: false, video: false })
 const config = computed(() => campaign.snapshot?.config)

@@ -41,7 +41,7 @@ describe('editor review campaign', () => {
     fetch.mockResolvedValue(snapshot({ shown: false }))
     await campaign.show(false)
     expect(useEditorStore().modal).toBeNull()
-    expect(fetch.mock.calls[0][1].body).toMatchObject({ action: 'show', manual: false, source: 'editor_output' })
+    expect(fetch.mock.calls[0][1].body).toMatchObject({ action: 'reserve', source: 'editor_output' })
   })
 
   it('requests manual access and opens rewards without an automatic admission check', async () => {
@@ -84,7 +84,7 @@ describe('editor review campaign', () => {
     resolve(snapshot())
     await opening
     expect(useEditorStore().modal).toBe('render')
-    expect(fetch.mock.calls[1][1].body).toMatchObject({ action: 'dismiss', leaseToken: 'lease-1' })
+    expect(fetch.mock.calls[1][1].body).toMatchObject({ action: 'release', leaseToken: 'lease-1' })
   })
 
   it('keeps rewards reachable after negative feedback and preserves the saved answer', async () => {
@@ -272,7 +272,7 @@ describe('editor review campaign', () => {
     resolve(snapshot())
     await opening
     expect(useEditorStore().modal).toBeNull()
-    expect(fetch.mock.calls.at(-1)?.[1].body).toMatchObject({ action: 'dismiss', leaseToken: 'lease-1' })
+    expect(fetch.mock.calls.at(-1)?.[1].body).toMatchObject({ action: 'release', leaseToken: 'lease-1' })
   })
 
   it('does not erase the new account lease when canceled admission finishes late', async () => {

@@ -13,9 +13,11 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
     accountKey: '',
     generation: 0,
     requestVersion: 0,
+    refreshing: false,
+    refreshAgain: false,
     snapshot: null as ReviewCampaignSnapshot | null,
     view: 'question' as ReviewCampaignView,
-    source: 'manual' as 'manual' | 'editor_output',
+    source: 'manual' as 'manual' | 'editor_output' | 'editor_eligible',
     leaseToken: '',
     busy: false,
     error: '',
@@ -57,10 +59,28 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
     },
 
     async refresh() {
+      this.syncAccount()
+      if (!this.accountKey || this.busy || this.dismissedThisSession || this.snapshot?.eligible) return
+      // A submission can arrive while the baseline is still loading. Observe
+      // both snapshots in order instead of letting the second hide the first.
+      if (this.refreshing) {
+        this.refreshAgain = true
+        return
+      }
+      const generation = this.generation
+      this.refreshing = true
       try {
         await this.request()
       } catch {
         // Campaign availability must not interfere with the editor.
+      } finally {
+        if (generation === this.generation) {
+          this.refreshing = false
+          if (this.refreshAgain) {
+            this.refreshAgain = false
+            void this.refresh()
+          }
+        }
       }
     },
 
@@ -69,15 +89,15 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
       if (this.accountKey) this.outputInteraction++
     },
 
-    async show(manual = false, isSafe: () => boolean = () => true) {
+    async show(manual = false, isSafe: () => boolean = () => true, trigger: 'editor_output' | 'editor_eligible' = 'editor_output') {
       this.syncAccount()
       if (!this.accountKey || this.busy || useEditorStore().modal || !isSafe() || (!manual && this.dismissedThisSession)) return
       const generation = this.generation
       this.busy = true
       this.error = ''
-      this.source = manual ? 'manual' : 'editor_output'
+      this.source = manual ? 'manual' : trigger
       try {
-        const response = await this.request({ action: 'show', manual })
+        const response = await this.request(manual ? { action: 'show', manual } : { action: 'reserve' })
         if (!response?.shown) {
           if (manual && response) useEditorStore().notify('Could not open feedback and rewards. Please try again.', 'error')
           return
@@ -86,7 +106,7 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
         // Never steal focus if editing resumed while the admission request ran.
         if (useEditorStore().modal || !isSafe()) {
           const canceledLease = this.leaseToken
-          await this.request({ action: 'dismiss' })
+          await this.request({ action: manual ? 'dismiss' : 'release' })
           if (generation === this.generation && this.leaseToken === canceledLease) this.leaseToken = ''
           return
         }
@@ -145,14 +165,14 @@ export const useReviewCampaignStore = defineStore('reviewCampaign', {
       return this.mutate({ action: 'submit_claim', kind, ...(kind === 'video' && { publicationConsent }) })
     },
 
-    async close(optOut = false) {
+    async close(optOut = false, aborted = false) {
       const generation = this.generation
       const leaseToClose = this.leaseToken
       // Escape/backdrop must still work if the network is slow or unavailable.
-      this.dismissedThisSession = true
+      this.dismissedThisSession = !aborted
       useEditorStore().closeModal()
       try {
-        await this.request({ action: optOut ? 'opt_out' : 'dismiss', leaseToken: leaseToClose || undefined })
+        await this.request({ action: optOut ? 'opt_out' : aborted ? 'release' : 'dismiss', leaseToken: leaseToClose || undefined })
       } catch {
         if (optOut && generation === this.generation) {
           useEditorStore().notify('Could not save your preference. Invitations are paused for this session; please try again later.', 'info')
