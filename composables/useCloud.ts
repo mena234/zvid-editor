@@ -81,6 +81,11 @@ export function useCloud() {
   /** True if signed in; otherwise opens the auth modal and remembers intent. */
   function requireAuth(intent: Exclude<ModalKind, null>): boolean {
     if (auth.user) return true
+    if (auth.sessionRetryAt) {
+      editor.notify('Your account is temporarily unavailable. Try again shortly.', 'info')
+      void auth.fetchSession()
+      return false
+    }
     editor.postAuthModal = intent
     editor.openModal('auth')
     return false
@@ -275,6 +280,12 @@ export function useCloud() {
       })
     }
 
+    if (auth.sessionRetryAt) {
+      // Keep the URL and local edits intact. A delayed profile lookup must
+      // never replace a document the visitor has since started editing.
+      editor.notify('Your account is temporarily unavailable. Reopen the link once connected.', 'info')
+      return
+    }
     if (!auth.user) {
       editor.postAuthModal = null
       editor.openModal('auth')
@@ -342,7 +353,7 @@ export function useCloud() {
 
   /** True when the session belongs to an admin (gates the example-edit flow). */
   function isAdmin(): boolean {
-    return !!auth.user?.isAdmin
+    return !auth.sessionRetryAt && !!auth.user?.isAdmin
   }
 
   /**

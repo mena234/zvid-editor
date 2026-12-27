@@ -578,6 +578,7 @@ test('render happy path: queued → rendering → progress % → downloadable re
   })
   const labels = snaps.map((s) => s.label)
   expect(snaps.some((s) => /Queued/.test(s.text))).toBe(true) // post-ack queued state
+  expect(snaps.filter(s => /Queued/.test(s.text)).every(s => !s.label && s.text.includes('start automatically'))).toBe(true)
   expect(snaps.some((s) => /Rendering in the cloud/.test(s.text))).toBe(true) // taskAssigned
   expect(labels).toContain('30%') // taskProgress events
   expect(labels).toContain('75%')

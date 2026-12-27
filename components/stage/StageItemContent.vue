@@ -291,14 +291,16 @@ const fontFamily = computed(
    plus every font-family declared in its inline html and its customCode css
    (all stack families plus deterministic script fallbacks). Loading only
    style.fontFamily left the rest in whatever fallback the container had. */
-const textFontFamilies = computed(() =>
-  type.value === 'SVG' ? extractSvgFontFamilies(props.item.svg ?? '', props.item.customCode?.css) : extractFontFamilies({
+const textFontFamilies = computed(() => {
+  if (type.value === 'SVG') return extractSvgFontFamilies(props.item.svg ?? '', props.item.customCode?.css)
+  if (type.value !== 'TEXT') return []
+  return extractFontFamilies({
     style: { ...(props.item.style ?? {}), fontFamily: fontFamily.value },
     html: props.item.html,
     text: props.item.text,
     css: props.item.customCode?.css,
   })
-)
+})
 watch(
   textFontFamilies,
   (families) => {

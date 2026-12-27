@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { disconnectRenderSocket } from '~/utils/renderSocket'
+import { invalidateSessionRead, readSessionOnce, sessionRetrySeconds } from '~/utils/sessionRetry'
 
 export interface SessionUser {
   id?: number
@@ -34,6 +35,7 @@ export const useAuthStore = defineStore('auth', {
     credits: null as SessionCredits | null,
     plan: null as SessionPlan | null,
     loaded: false,
+    sessionRetryAt: 0,
   }),
 
   getters: {
@@ -54,21 +56,30 @@ export const useAuthStore = defineStore('auth', {
 
   actions: {
     async fetchSession() {
-      try {
-        const data = await $fetch<{
-          user: SessionUser | null
-          credits: SessionCredits | null
-          plan: SessionPlan | null
-        }>('/api/session')
-        this.user = data?.user || null
-        this.credits = data?.credits || null
-        this.plan = data?.plan || null
-      } catch {
-        this.user = null
-        this.credits = null
-        this.plan = null
-      }
-      this.loaded = true
+      if (this.sessionRetryAt > Date.now()) return
+      return readSessionOnce(this, async (current) => {
+        try {
+          const data = await $fetch<{
+            user: SessionUser | null
+            credits: SessionCredits | null
+            plan: SessionPlan | null
+          }>('/api/session', { retry: 0, timeout: 12000 })
+          if (!current()) return
+          if (data?.user === undefined) throw new Error('Missing session response')
+          if (!data.user) return this.sessionExpired()
+          this.user = data.user
+          this.credits = data.credits ?? null
+          this.plan = data.plan ?? null
+          this.sessionRetryAt = 0
+          this.loaded = true
+        } catch (error: any) {
+          if (!current()) return
+          const status = error?.statusCode ?? error?.status ?? error?.response?.status
+          if (status === 401 || status === 403) return this.sessionExpired()
+          this.sessionRetryAt = Date.now() + sessionRetrySeconds(error) * 1000
+          this.loaded = true
+        }
+      })
     },
 
     async login(email: string, password: string) {
@@ -78,11 +89,15 @@ export const useAuthStore = defineStore('auth', {
         error?: string
       }>('/api/auth/login', { method: 'POST', body: { email, password } })
       if (result.success) {
+        // A response started before login belongs to the previous cookie.
+        this.sessionExpired()
         await this.fetchSession()
         if (!this.user) {
           return {
             success: false,
-            error: 'Could not establish your session. Please try signing in again.',
+            error: this.sessionRetryAt
+              ? 'Your session is temporarily unavailable. We will check again shortly.'
+              : 'Could not establish your session. Please try signing in again.',
           }
         }
       }
@@ -95,14 +110,14 @@ export const useAuthStore = defineStore('auth', {
       } catch {
         /* clearing local state is what matters */
       }
-      this.user = null
-      this.credits = null
-      this.plan = null
-      disconnectRenderSocket()
+      this.sessionExpired()
     },
 
     /** Called when an API round-trip reveals the session expired. */
     sessionExpired() {
+      invalidateSessionRead(this)
+      this.loaded = true
+      this.sessionRetryAt = 0
       this.user = null
       this.credits = null
       this.plan = null

@@ -315,7 +315,15 @@ export function resolvePreviewNode<T>(
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
       if (FORBIDDEN_KEYS.has(k)) continue
-      out[k] = TEMPLATE_KEYS.has(k) ? v : resolvePreviewNode(v, scope, report, opts)
+      const resolved = TEMPLATE_KEYS.has(k) ? v : resolvePreviewNode(v, scope, report, opts)
+      // A whole placeholder preserves its native type. If a variable changes
+      // type after insertion, keep the invalid placeholder visible in textual
+      // content instead of passing a number/object to font or markup parsers.
+      // Numeric fields, conditions and variable declarations stay typed.
+      out[k] = typeof v === 'string' && typeof resolved !== 'string' &&
+        (k === 'text' || k === 'html' || k === 'svg' || k === 'css')
+        ? v
+        : resolved
     }
     return out as unknown as T
   }

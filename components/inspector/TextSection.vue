@@ -31,6 +31,11 @@ function insertPlaceholder(placeholder: string) {
   const current = (field === 'text' ? props.item.text : props.item.html) ?? ''
   const pos = el ? (el.selectionStart ?? current.length) : current.length
   const next = current.slice(0, pos) + placeholder + current.slice(pos)
+  const check = tvars.validateTemplateValue(next, 'string', activeScene.value)
+  if (!check.ok) {
+    editor.notify(check.message, 'error')
+    return
+  }
   patch(hugPatch({ [field]: next }))
 }
 
@@ -40,7 +45,7 @@ function commitContent(field: 'text' | 'html', e: Event) {
   const el = e.target as HTMLTextAreaElement
   const v = el.value
   if (v.includes('{{')) {
-    const check = tvars.validateTemplateValue(v, 'any', activeScene.value)
+    const check = tvars.validateTemplateValue(v, 'string', activeScene.value)
     if (!check.ok) {
       editor.notify(check.message, 'error')
       el.value = (field === 'text' ? props.item.text : props.item.html) ?? ''
@@ -53,6 +58,15 @@ function commitContent(field: 'text' | 'html', e: Event) {
 const mode = computed<'text' | 'html'>(() =>
   props.item.html && !props.item.text ? 'html' : props.item.text !== undefined ? 'text' : 'html'
 )
+
+// Imports, inline edits and changes in the Variables panel can bypass the
+// inspector's commit handler. Keep the original content available to correct.
+const contentWarning = computed(() => {
+  const value = props.item[mode.value]
+  if (typeof value !== 'string' || !value.includes('{{')) return ''
+  const check = tvars.validateTemplateValue(value, 'string', activeScene.value)
+  return check.ok ? '' : check.message
+})
 
 function patch(p: Record<string, any>) {
   project.patchVisual(props.item._id, p)
@@ -153,6 +167,7 @@ const FONT_WEIGHTS = ['300', '400', '500', '600', '700', '800', '900', 'bold', '
         spellcheck="false"
         @change="commitContent('html', $event)"
       />
+      <p v-if="contentWarning" class="hint warn" role="status">{{ contentWarning }}</p>
       <p v-if="mode === 'html'" class="hint">
         Arbitrary HTML+inline CSS — rendered by a headless browser at render
         time, exactly like this preview.

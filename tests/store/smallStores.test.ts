@@ -79,9 +79,10 @@ describe('auth store', () => {
 
     fetchMock.mockRejectedValueOnce(new Error('offline'))
     await s.fetchSession()
-    expect(s.user).toBeNull()
-    expect(s.credits).toBeNull()
-    expect(s.plan).toBeNull()
+    expect(s.user).toEqual({ email: 'a@b.c' })
+    expect(s.credits).toEqual({ balance: 5 })
+    expect(s.plan).toEqual({ isPaid: true })
+    expect(s.sessionRetryAt).toBeGreaterThan(Date.now())
     expect(s.loaded).toBe(true)
   })
 
@@ -92,9 +93,46 @@ describe('auth store', () => {
     fetchMock.mockResolvedValueOnce({ user, credits: { balance: 5 }, plan: { isPaid: true } })
 
     expect((await s.login(user.email, 'test-password')).success).toBe(true)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/session')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/session', { retry: 0, timeout: 12000 })
     expect(s.user).toEqual(user)
     expect(s.isPaid).toBe(true)
+  })
+
+  it('coalesces profile reads and blocks retries until the server permits recovery', async () => {
+    const s = useAuthStore()
+    const before = Date.now()
+    fetchMock.mockRejectedValueOnce({
+      status: 429,
+      response: { headers: new Headers({ 'Retry-After': new Date(before + 61000).toUTCString() }) },
+    })
+    await Promise.all([s.fetchSession(), s.fetchSession()])
+    await s.fetchSession()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(s.sessionRetryAt).toBeGreaterThanOrEqual(before + 60000)
+    expect(s.loaded).toBe(true)
+    s.sessionRetryAt = Date.now() - 1
+    fetchMock.mockResolvedValueOnce({ user: { email: 'a@b.c' }, plan: { isPaid: true } })
+    await s.fetchSession()
+    expect(s.sessionRetryAt).toBe(0)
+    expect(s.isPaid).toBe(true)
+    fetchMock.mockResolvedValueOnce({ user: null })
+    await s.fetchSession()
+    expect(s.user).toBeNull()
+    expect(s.isPaid).toBe(false)
+  })
+
+  it('ignores stale session responses after explicit logout or expiry', async () => {
+    const s = useAuthStore()
+    let finish!: (value: unknown) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const pending = s.fetchSession()
+    await Promise.resolve()
+    s.sessionExpired()
+    finish({ user: { email: 'previous@example.test' }, plan: { isPaid: true } })
+    await pending
+    expect(s.user).toBeNull()
+    expect(s.isPaid).toBe(false)
+    expect(s.sessionRetryAt).toBe(0)
   })
 
   it.each(['missing cookie', 'session request failure'])('login reports failure after %s', async (failure) => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import SessionRetryButton from '../SessionRetryButton.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useEditorStore } from '~/stores/editor'
 
@@ -12,6 +13,18 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 
+function finishLogin() {
+  const next = editor.postAuthModal
+  editor.postAuthModal = null
+  editor.notify('Signed in', 'success')
+  if (next) editor.openModal(next)
+  else editor.closeModal()
+}
+
+watch(() => auth.user, (user) => {
+  if (user && !busy.value) finishLogin()
+})
+
 async function submit() {
   if (busy.value || !email.value.trim() || !password.value) return
   busy.value = true
@@ -19,11 +32,7 @@ async function submit() {
   try {
     const result = await auth.login(email.value.trim(), password.value)
     if (result.success) {
-      const next = editor.postAuthModal
-      editor.postAuthModal = null
-      editor.notify('Signed in', 'success')
-      if (next) editor.openModal(next)
-      else editor.closeModal()
+      finishLogin()
     } else {
       error.value = result.error || 'Login failed'
     }
@@ -47,7 +56,11 @@ function cancel() {
       else in the editor works without one.
     </p>
 
-    <form class="form" @submit.prevent="submit">
+    <div v-if="auth.sessionRetryAt" role="status">
+      <p class="hint">Your account is temporarily unavailable. Try again shortly.</p>
+      <SessionRetryButton class="primary" />
+    </div>
+    <form v-else class="form" @submit.prevent="submit">
       <label class="field">
         <span class="label">Email</span>
         <input

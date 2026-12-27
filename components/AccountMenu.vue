@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import SessionRetryButton from './SessionRetryButton.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useEditorStore } from '~/stores/editor'
 import { useCloud } from '~/composables/useCloud'
@@ -65,8 +66,13 @@ function run(action: () => void) {
     >
       Upgrade
     </a>
+    <SessionRetryButton
+      v-if="!auth.user && auth.sessionRetryAt"
+      class="ghost"
+      title="Your account is temporarily unavailable. Check again shortly."
+    />
     <button
-      v-if="!auth.user"
+      v-else-if="!auth.user"
       class="btn ghost"
       title="Sign in to save projects and templates to your Zvid account"
       @click="signIn"

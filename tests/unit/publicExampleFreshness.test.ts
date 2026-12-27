@@ -3,7 +3,7 @@ import { useCloud } from '../../composables/useCloud'
 import { fetchLibraryContent, invalidateLibraryCache } from '../../composables/useLibrary'
 
 const mocks = vi.hoisted(() => ({
-  auth: { loaded: true, user: null },
+  auth: { loaded: true, user: null, sessionRetryAt: 0, fetchSession: vi.fn() },
   editor: { notify: vi.fn(), setCloudProject: vi.fn(), setContext: vi.fn(), clearSelection: vi.fn() },
   project: { loadRaw: vi.fn(), doc: {} },
 }))
@@ -13,6 +13,7 @@ vi.mock('../../stores/project', () => ({ useProjectStore: () => mocks.project })
 
 const fetchMock = vi.fn()
 beforeEach(() => {
+  mocks.auth.sessionRetryAt = 0
   vi.clearAllMocks()
   fetchMock.mockReset()
   invalidateLibraryCache()
@@ -21,6 +22,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('public marketing links', () => {
+  it('keeps a cloud link intact and avoids sign-in prompts when the account check is unavailable', async () => {
+    mocks.auth.sessionRetryAt = Date.now() + 60000
+    vi.stubGlobal('window', { location: new URL('https://editor.zvid.io/?project=prj_demo') })
+    const cloud = useCloud()
+    await cloud.openFromQuery()
+    await cloud.saveToCloud()
+    expect(window.location.search).toBe('?project=prj_demo')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(mocks.project.loadRaw).not.toHaveBeenCalled()
+    expect(mocks.editor.notify).toHaveBeenCalledWith(expect.stringContaining('temporarily unavailable'), 'info')
+  })
+
   it('an old hashed URL bypasses stale session content and loads the current library version without signing in', async () => {
     fetchMock.mockResolvedValueOnce({ name: 'old design' }).mockResolvedValueOnce({ name: 'repaired design' })
     await fetchLibraryContent('examples', 'example')

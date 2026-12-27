@@ -192,7 +192,9 @@ export function useTemplateVars() {
       }
     }
 
-    const whole = matches.length === 1 && matches[0][0] === raw.trim()
+    // A text field preserves surrounding spaces, so those values interpolate.
+    // Number inputs trim their value before saving.
+    const whole = matches.length === 1 && matches[0][0] === (kind === 'number' ? raw.trim() : raw)
     if (kind === 'number') {
       if (!whole) {
         return {

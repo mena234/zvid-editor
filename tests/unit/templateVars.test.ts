@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useProjectStore } from '../../stores/project'
 import { useTemplateVars } from '../../composables/useTemplateVars'
+import { importProject } from '../../shared/schema/normalize'
+import { extractFontFamilies } from '../../utils/fonts'
+import { escapeHtml } from '../../utils/textTemplate'
 
 /**
  * Pure decision logic of useTemplateVars: validateTemplateValue (typed-field
@@ -93,6 +96,7 @@ describe('validateTemplateValue', () => {
   it('string kind: interpolation with non-string variables is allowed', () => {
     const tv = setup({ n: 5 })
     expect(tv.validateTemplateValue('value: {{n}}', 'string')).toEqual({ ok: true })
+    expect(tv.validateTemplateValue(' {{n}} ', 'string')).toEqual({ ok: true })
   })
 
   it('any kind: any defined placeholder passes regardless of type', () => {
@@ -134,6 +138,45 @@ describe('validateTemplateValue', () => {
     expect(tv.validateTemplateValue('{{s.title}}', 'any', scene).ok).toBe(false)
     const scene2 = { _id: 's2', iterate: 'ghost', iterateAs: 's' }
     expect(tv.validateTemplateValue('{{s.title}}', 'any', scene2).ok).toBe(false)
+  })
+})
+
+describe('text preview with non-string variables', () => {
+  it.each([12, 0, true, false, null, ['a'], { value: 8 }])('keeps invalid standalone values visible and editable (%j)', value => {
+    const project = useProjectStore()
+    project.doc = importProject({
+      duration: 4, variables: { price: value, width: 240 },
+      visuals: [{ type: 'TEXT', text: '{{price}}', width: '{{width}}', enterAnimation: 'smoothright' }],
+    }).doc
+    const tv = useTemplateVars()
+    expect(tv.validateTemplateValue('{{price}}', 'string').ok).toBe(false)
+    const editing = tv.displayVisuals(project.doc.visuals, tv.projectScope.value)
+    for (const item of [editing[0], project.resolvedPreviewDoc.visuals[0]]) {
+      expect(item.text).toBe('{{price}}')
+      expect(item.width).toBe(240)
+      expect(() => extractFontFamilies({ text: item.text })).not.toThrow()
+      expect(escapeHtml(item.text)).toBe('{{price}}')
+    }
+    project.setVariable('price', '12 USD')
+    expect(project.resolvedPreviewDoc.visuals[0].text).toBe('12 USD')
+    expect(project.doc.visuals[0].text).toBe('{{price}}')
+  })
+
+  it('handles mixed iterate rows without changing numeric timing or interpolated strings', () => {
+    const project = useProjectStore()
+    project.doc = importProject({
+      variables: { slides: [{ title: 'Hello' }, { title: 0 }] },
+      scenes: [{ id: 'intro', iterate: 'slides', iterateAs: 'slide', duration: 2,
+        visuals: [
+          { type: 'TEXT', html: '{{slide.title}}' },
+          { type: 'TEXT', text: 'Title {{slide.title}}' },
+        ],
+      }],
+    }).doc
+    const scenes = project.resolvedPreviewDoc.scenes!
+    expect(scenes[0].visuals[0].html).toBe('Hello')
+    expect(scenes[1].visuals[0].html).toBe('{{slide.title}}')
+    expect(scenes[1].visuals[1].text).toBe('Title 0')
   })
 })
 

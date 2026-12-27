@@ -40,6 +40,8 @@ interface OrchApiOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   query?: Record<string, unknown>
+  retry?: number
+  timeout?: number
 }
 
 /**
@@ -72,14 +74,19 @@ export async function orchApi<T = any>(
       headers,
       body: options.body as any,
       query: options.query,
+      ...(options.retry === undefined ? {} : { retry: options.retry }),
+      ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
     })
   } catch (err: any) {
     const status = err?.status || err?.response?.status
     if (status) {
+      const retryAfter = err?.response?.headers?.get?.('retry-after')
       throw createError({
         statusCode: status,
         statusMessage: 'orch request failed',
-        data: err?.data || {},
+        data: endpoint === '/user/profile' && retryAfter
+          ? { ...err.data, retryAfter }
+          : err?.data || {},
       })
     }
     throw createError({

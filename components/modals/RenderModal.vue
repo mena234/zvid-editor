@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue'
+import SessionRetryButton from '../SessionRetryButton.vue'
 import type { Socket } from 'socket.io-client'
 import { useProjectStore } from '~/stores/project'
 import { useEditorStore } from '~/stores/editor'
@@ -51,7 +52,11 @@ function setImageFormat(e: Event) {
 type Status = 'idle' | 'connecting' | 'queued' | 'rendering' | 'done' | 'error'
 const status = ref<Status>('idle')
 const progress = ref(0)
-const queueAhead = ref(0)
+const queuedAt = ref(0)
+const recovering = ref(false)
+const standardQueue = computed(() =>
+  !isImage.value && !auth.isPaid && /^free\b/i.test(auth.plan?.name?.trim() ?? '')
+)
 const creditsReserved = ref<number | null>(null)
 const errorMsg = ref('')
 const errorCode = ref('')
@@ -59,6 +64,7 @@ const errorDetails = ref<{ field?: string; message: string }[]>([])
 const videoUrl = ref('')
 const outputMeta = ref<{ outputExpiresAt?: string | null; outputExpiredAt?: string | null }>({})
 const now = ref(Date.now())
+const queuedMinutes = computed(() => Math.floor((now.value - queuedAt.value) / 60000))
 let expiryTimer: ReturnType<typeof setInterval> | null = null
 const outputExpired = computed(() => isOutputExpired(outputMeta.value, now.value))
 const availability = computed(() => outputAvailabilityLabel(outputMeta.value, now.value))
@@ -108,13 +114,15 @@ async function pollStatus() {
     stopPolling()
     return
   }
+  const id = taskId.value
+  now.value = Date.now()
   let r: any
   try {
     r = await $fetch(`/api/render-status/${encodeURIComponent(taskId.value)}`)
   } catch {
     return // transient; the socket path is still primary
   }
-  if (!r?.success) return
+  if (!r?.success || taskId.value !== id || !pollTimer) return
   if (r.state === 'completed') {
     finish(typeof r.result === 'string' ? r.result : (r.result?.url ?? ''), r)
   } else if (r.state === 'failed') {
@@ -122,7 +130,10 @@ async function pollStatus() {
     stopPolling()
     fail(r.failedReason || 'Render failed')
     auth.fetchSession()
-  } else {
+  } else if (r.state === 'stalled') {
+    recover()
+  } else if (r.state === 'active' || r.state === 'processing') {
+    status.value = 'rendering'
     // Keep the bar honest while the socket is down; never move it backwards
     // (DB-sourced snapshots carry no progress).
     const p =
@@ -131,6 +142,12 @@ async function pollStatus() {
       progress.value = Math.max(progress.value, Math.min(100, Math.round(p)))
     }
   }
+}
+
+function recover() {
+  recovering.value = true
+  status.value = 'queued'
+  progress.value = 0
 }
 
 /** Terminal success, shared by the socket event and the status poll. */
@@ -219,7 +236,10 @@ async function start() {
   }
 
   taskId.value = ack.taskId
-  queueAhead.value = ack.queueAhead ?? 0
+  // The acknowledgement counts other waiting jobs across all priorities.
+  // It isn't a live position or an estimate of the time remaining.
+  recovering.value = false
+  queuedAt.value = now.value = Date.now()
   creditsReserved.value = ack.creditsReserved ?? null
   status.value = 'queued'
   startPolling()
@@ -231,11 +251,15 @@ async function start() {
     status.value = 'rendering'
   })
 
+  bind(socket, 'taskRequeued', (data) => {
+    if (mine(data)) recover()
+  })
+
   bind(socket, 'taskProgress', (data) => {
     if (!mine(data)) return
     status.value = 'rendering'
     const p =
-      typeof data.progress === 'number' ? data.progress : data.progress?.progress
+      typeof data.progress === 'number' ? data.progress : data.progress?.percentage ?? data.progress?.progress
     if (typeof p === 'number') progress.value = Math.min(100, Math.round(p))
   })
 
@@ -292,6 +316,11 @@ onBeforeUnmount(() => {
           <span class="mono">{{ e.path }}</span> — {{ e.message }}
         </li>
       </ul>
+    </div>
+
+    <div v-else-if="!auth.user && auth.sessionRetryAt" class="center">
+      <p class="hint" role="status">Your account is temporarily unavailable. Try again shortly.</p>
+      <SessionRetryButton />
     </div>
 
     <div v-else-if="!auth.user" class="center">
@@ -358,15 +387,29 @@ onBeforeUnmount(() => {
         <p class="hint">Contacting the render service…</p>
       </div>
 
-      <div v-else-if="status === 'queued' || status === 'rendering'" class="center">
-        <div class="progress">
+      <div v-else-if="status === 'queued' && recovering" class="center">
+        <b role="status">Recovering your render</b>
+        <p class="hint">A worker will resume your {{ isImage ? 'image' : 'video' }} automatically.</p>
+      </div>
+
+      <div v-else-if="status === 'queued'" class="center">
+        <b role="status">Queued{{ queuedMinutes > 0 ? ` for ${queuedMinutes} min` : '' }}</b>
+        <p v-if="standardQueue" class="hint">Your video is waiting in the standard queue.</p>
+        <p v-else class="hint">Your {{ isImage ? 'image' : 'video' }} is waiting for a worker.</p>
+        <p v-if="queuedMinutes > 0" class="hint">High demand can extend the wait.</p>
+        <p class="hint">Rendering will start automatically when capacity becomes available.</p>
+        <p v-if="standardQueue" class="hint">
+          Paid plans receive priority for future renders.
+          <a :href="`${dashUrl}/subscription`" class="community-link" target="_blank" rel="noopener noreferrer">Upgrade for faster rendering</a>
+        </p>
+      </div>
+
+      <div v-else-if="status === 'rendering'" class="center">
+        <div v-if="progress > 0" class="progress">
           <div class="progress-fill" :style="{ width: `${progress}%` }" />
         </div>
-        <p class="progress-label mono">{{ progress }}%</p>
-        <p v-if="status === 'queued'" class="hint">
-          Queued{{ queueAhead > 0 ? ` — ${queueAhead} job(s) ahead` : '' }}…
-        </p>
-        <p v-else class="hint">
+        <p v-if="progress > 0" class="progress-label mono">{{ progress }}%</p>
+        <p class="hint">
           Rendering in the cloud
           <template v-if="creditsReserved != null">
             · {{ creditsReserved }} credits reserved
