@@ -1,3 +1,4 @@
+import { audioWindow } from './timing'
 import {
   PROJECT_DEFAULTS,
   RESOLUTION_PRESETS,
@@ -152,6 +153,9 @@ export function clampDesignTiming(
 }
 
 export interface ResolvedAudioTiming {
+  stop: number
+  pass: number
+  loop: boolean
   enter: number
   exit: number
   audioBegin: number
@@ -170,28 +174,9 @@ export function resolveAudioTiming(
   contextDuration: number,
   sourceDuration?: number
 ): ResolvedAudioTiming {
-  const audioBegin = asNum(audio.audioBegin, 0)
-  const audioEnd = asNum(
-    audio.audioEnd,
-    sourceDuration !== undefined
-      ? Math.min(sourceDuration, contextDuration + audioBegin)
-      : contextDuration
-  )
-  const speed = asNum(audio.speed, 1)
-  const enter = asNum(audio.enter, 0)
-  const trimmed = Math.max(0, audioEnd - audioBegin)
-  const rawExit = asNum(audio.exit, NaN)
-  const exit = audio.matchDuration ? contextDuration :
-    !Number.isNaN(rawExit) && rawExit > enter
-      ? rawExit
-      : Math.min(enter + trimmed / speed, contextDuration)
   return {
-    enter,
-    exit,
-    audioBegin,
-    audioEnd,
+    ...audioWindow(audio, contextDuration, sourceDuration),
     volume: asNum(audio.volume, 1),
-    speed,
     track: asNum(audio.track, 0),
   }
 }

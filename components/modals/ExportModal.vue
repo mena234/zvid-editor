@@ -2,14 +2,16 @@
 import { computed, ref } from 'vue'
 import { useProjectStore } from '~/stores/project'
 import { useEditorStore } from '~/stores/editor'
+import { useMediaProbe } from '~/composables/useMediaProbe'
 import { validateProjectDoc } from '~/shared/schema/validate'
 import { nodeSnippet, cliSnippet, fetchSnippet } from '~/utils/snippets'
 
 const project = useProjectStore()
+const { probeDuration } = useMediaProbe()
 const editor = useEditorStore()
 
 const json = computed(() => project.exportString())
-const issues = computed(() => validateProjectDoc(project.doc))
+const issues = computed(() => validateProjectDoc(project.resolvedPreviewDoc, probeDuration))
 const errors = computed(() => issues.value.filter((i) => i.level === 'error'))
 const warnings = computed(() => issues.value.filter((i) => i.level === 'warning'))
 

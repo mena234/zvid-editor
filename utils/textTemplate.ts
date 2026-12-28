@@ -140,6 +140,18 @@ ${fontLinks}
 <div class="container"${opts.svg ? '' : ' dir="auto"'}>${body}</div>
 ${opts.customJs ? `<script>try{${opts.customJs}}catch(e){console.error(e)}<\/script>` : ''}
 ${fitScript}
+${opts.customJs ? `<script>
+(() => {
+  const animations = document.getAnimations();
+  addEventListener('message', event => {
+    if (event.source !== parent || event.data?.type !== 'zvid-time' || !Number.isFinite(event.data.ms)) return;
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = event.data.ms;
+    }
+  });
+})();
+<\/script>` : ''}
 </body>
 </html>`
 }

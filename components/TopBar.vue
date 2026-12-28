@@ -206,7 +206,7 @@ function setResolution(e: Event) {
             class="w-48"
             :model-value="project.doc.frameRate"
             :min="1"
-            :max="120"
+            :max="60"
             placeholder="30"
             @update:model-value="project.patchProject({ frameRate: $event })"
           />

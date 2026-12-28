@@ -229,6 +229,7 @@ export const audioItemSchema = z
   .object({
     src: z.string(),
     matchDuration: boolOpt,
+    loop: boolOpt,
     enter: numOpt,
     exit: numOpt,
     audioBegin: numOpt,

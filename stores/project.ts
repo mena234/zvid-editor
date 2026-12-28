@@ -447,6 +447,10 @@ export const useProjectStore = defineStore('project', {
       this.commit()
       return doc
     },
+    isAutomaticContext(context: string): boolean {
+      return context === 'root' ? this.doc.durationMode === 'auto'
+        : !(Number(this.sceneByEditorId(context)?.duration) > 0)
+    },
     addAudio(
       context: string,
       item: Record<string, any>,
@@ -456,14 +460,14 @@ export const useProjectStore = defineStore('project', {
       // image projects have no audio — the panels are hidden, this is the
       // backstop (returned doc is simply not attached to the document)
       if (this.isImage) return doc
-      if (this.doc.durationMode === 'auto' && doc.audioEnd === undefined &&
+      if (!doc.matchDuration && this.isAutomaticContext(context) && doc.audioEnd === undefined &&
         typeof options.sourceDuration === 'number' && Number.isFinite(options.sourceDuration)) {
         doc.audioEnd = options.sourceDuration
       }
       // Library / URL additions follow the cursor in the active timeline.
       // Preserve explicit placement from pasted JSON or duration-aware uploads.
       const editor = useEditorStore()
-      let extendDurationTo = options.extendDurationTo
+      let extendDurationTo = doc.matchDuration ? undefined : options.extendDurationTo
       if (doc.enter === undefined) {
         const playhead = Number.isFinite(editor.playhead) ? editor.playhead : 0
         const enter = round3(Math.max(0, playhead))
@@ -473,8 +477,9 @@ export const useProjectStore = defineStore('project', {
           Number.isFinite(options.currentDuration)
             ? options.currentDuration
             : this.contextDurationOf(context)
+        if (doc.matchDuration && enter >= currentDuration) doc.enter = undefined
         if (
-          doc.exit === undefined && extendDurationTo === undefined &&
+          !doc.matchDuration && doc.exit === undefined && extendDurationTo === undefined &&
           currentDuration >= 0 && enter >= round3(currentDuration)
         ) {
           // A new clip at the endpoint needs a visible, playable window. Use
@@ -629,6 +634,7 @@ export const useProjectStore = defineStore('project', {
     patchAudio(id: string, patch: Record<string, any>, commit = true) {
       const a = this.audioById(id)
       if (!a) return
+      if (patch.matchDuration === true) delete a.exit
       if (!a.matchDuration) patch = mediaTimingPatch(a, patch, true)
       if ('exit' in patch && !('matchDuration' in patch)) delete a.matchDuration
       for (const [k, val] of Object.entries(patch)) {

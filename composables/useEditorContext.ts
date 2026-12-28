@@ -1,3 +1,4 @@
+import { round3 } from '~/utils/time'
 import { computed } from 'vue'
 import { useProjectStore } from '~/stores/project'
 import { useEditorStore } from '~/stores/editor'
@@ -76,7 +77,19 @@ export function useEditorContext() {
     return project.doc.backgroundColor ?? '#ffffff'
   })
 
+  // In automatic contexts new stills follow narration. Imported and edited
+  // timings never pass through this insertion helper.
+  function defaultTiming() {
+    const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
+    return {
+      enterBegin: t0 || undefined,
+      exitEnd: project.isAutomaticContext(editor.context) ? undefined
+        : round3(Math.min(contextDuration.value, t0 + 5)),
+    }
+  }
+
   return {
+    defaultTiming,
     project,
     editor,
     scenePlan,

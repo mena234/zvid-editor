@@ -441,10 +441,10 @@ describe('project-level rules', () => {
     ])
   })
 
-  it('frameRate outside 1..120 is an error; 120 is allowed', () => {
+  it('matches API frame rate limits of 1 to 60 whole frames per second', () => {
     expect(at(issuesOf(base({ frameRate: 0 })), 'frameRate')[0]?.level).toBe('error')
-    expect(at(issuesOf(base({ frameRate: 121 })), 'frameRate')[0]?.level).toBe('error')
-    expect(at(issuesOf(base({ frameRate: 120 })), 'frameRate')).toEqual([])
+    expect(at(issuesOf(base({ frameRate: 61 })), 'frameRate')[0]?.level).toBe('error')
+    expect(at(issuesOf(base({ frameRate: 60 })), 'frameRate')).toEqual([])
   })
 
   it('custom/absent resolution without explicit dimensions warns', () => {
@@ -803,4 +803,15 @@ describe('subtitle rules', () => {
       },
     ])
   })
+})
+
+it('distinguishes brief gaps and larger holes and counts any active overlay', () => {
+  const config: Record<string, any> = base({ duration: 3, frameRate: 30,
+    visuals: [text({ exitEnd: 1 }), text({ enterBegin: 31 / 30, exitEnd: 2 })] })
+  const warnings = issuesOf(config).filter(i => i.code)
+  expect(warnings.map(i => i.code)).toEqual(['minor_frame_gap', 'visual_gap'])
+  expect(warnings.every(i => i.level === 'warning')).toBe(true)
+  expect(warnings[1]).toMatchObject({ start: 2, end: 3 })
+  config.visuals.push(text({ text: 'Logo' }))
+  expect(issuesOf(config).filter(i => i.code)).toEqual([])
 })

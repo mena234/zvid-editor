@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, provide, reactive } from 'vu
 import { useEditorContext } from '~/composables/useEditorContext'
 import { useTemplateVars } from '~/composables/useTemplateVars'
 import { effectiveLayout, isVisibleAt } from '~/utils/itemGeometry'
+import { activeAt, frameAtOrAfter } from '~/shared/schema/timing'
 import { clamp } from '~/utils/time'
 import type { VisualDoc } from '~/shared/schema/types'
 import { xfadeFrame, layerStyle, plateStyle, deviceScale } from '~/utils/xfade'
@@ -101,17 +102,25 @@ interface FullEntry {
   key: string
 }
 
+// The end handle previews the last real frame. No layer owns the end
+// boundary itself, including two adjacent countdown titles.
+const displayTime = computed(() => {
+  const fps = displayDefaults.value.frameRate || 30
+  const frame = Math.floor(editor.playhead * fps + 1e-7)
+  return Math.max(0, Math.min(frame, frameAtOrAfter(contextDuration.value, fps) - 1)) / fps
+})
+
 const fullPreview = computed(() => {
   if (!hasMovieBackdrop.value || !scenePlan.value)
     return { entries: [] as FullEntry[], plates: [] as Record<string, any>[], compositeFilter: undefined as string | undefined }
-  const t = editor.playhead
+  const t = displayTime.value
   const entries = scenePlan.value.entries
   const list: FullEntry[] = entries.map((entry) => {
     const localT = t - entry.start
     return {
       entry,
       localT,
-      visible: localT >= 0 && localT <= entry.duration,
+      visible: activeAt(localT, 0, entry.duration),
       layer: {},
       groupFx: null,
       key: entry.scene._id,
@@ -196,7 +205,7 @@ const overlayVisuals = computed(() =>
 const contextGroupFx = computed(() =>
   activeGroupFx(
     displayedVisuals.value,
-    editor.playhead,
+    displayTime.value,
     contextDuration.value,
     projW.value,
     projH.value
@@ -208,7 +217,7 @@ const overlayGroupFx = computed(() =>
   isFullPreview.value
     ? activeGroupFx(
         overlayVisuals.value,
-        editor.playhead,
+        displayTime.value,
         contextDuration.value,
         projW.value,
         projH.value
@@ -234,7 +243,7 @@ function collectSnapLines(excludeIds: Set<string>) {
   const h: number[] = [0, projH.value / 2, projH.value]
   for (const item of contextVisuals.value) {
     if (excludeIds.has(item._id)) continue
-    if (!isVisibleAt(item, editor.playhead, contextDuration.value)) continue
+    if (!isVisibleAt(item, displayTime.value, contextDuration.value)) continue
     const L = effectiveLayout(item, projW.value, projH.value)
     v.push(L.left, L.left + L.width / 2, L.left + L.width)
     h.push(L.top, L.top + L.height / 2, L.top + L.height)
@@ -423,7 +432,7 @@ function onWindowPointerUp() {
     if (rect.right - rect.left > 4 || rect.bottom - rect.top > 4) {
       const hits: string[] = []
       for (const item of contextVisuals.value) {
-        if (!isVisibleAt(item, editor.playhead, contextDuration.value)) continue
+        if (!isVisibleAt(item, displayTime.value, contextDuration.value)) continue
         const L = effectiveLayout(item, projW.value, projH.value)
         if (
           L.left < rect.right &&
@@ -500,6 +509,7 @@ function onStockDrop(e: DragEvent) {
     ? mediaEndAtPlayhead(editor.playhead, payload.duration)
     : undefined
   const visual = buildStockVisual(payload, {
+    autoDuration: project.isAutomaticContext(editor.context),
     playhead: editor.playhead,
     contextDuration: currentDuration,
     projectWidth: projW.value,
@@ -649,7 +659,7 @@ const contextLabel = computed(() => {
               v-for="item in overlayVisuals"
               :key="item._id"
               :item="item"
-              :time="editor.playhead"
+              :time="displayTime"
               :context-duration="contextDuration"
               :interactive="false"
               :group-fx="overlayGroupFx?.styleById.get(item._id) ?? null"
@@ -669,7 +679,7 @@ const contextLabel = computed(() => {
               v-for="item in displayedVisuals"
               :key="item._id"
               :item="item"
-              :time="editor.playhead"
+              :time="displayTime"
               :context-duration="contextDuration"
               :interactive="true"
               :group-fx="contextGroupFx?.styleById.get(item._id) ?? null"
@@ -678,7 +688,7 @@ const contextLabel = computed(() => {
 
           <StageSubtitleOverlay
             v-if="editor.context === 'root'"
-            :time="editor.playhead"
+            :time="displayTime"
           />
 
           <!-- safe margins -->

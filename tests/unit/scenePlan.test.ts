@@ -40,9 +40,9 @@ describe('computeSceneAutoDuration', () => {
     expect(DEFAULT_SCENE_DURATION).toBe(10)
   })
 
-  it('uses a visual explicit exitEnd as a candidate (rounded to 2 decimals)', () => {
+  it('uses a visual explicit exitEnd as a candidate without rounding it', () => {
     const s = scene({ visuals: [{ type: 'TEXT', text: 'x', exitEnd: 7.523 }] })
-    expect(computeSceneAutoDuration(s, noProbe)).toBe(7.52)
+    expect(computeSceneAutoDuration(s, noProbe)).toBe(7.523)
   })
 
   it('non-VIDEO visuals without exitEnd contribute nothing', () => {
@@ -124,7 +124,7 @@ describe('computeSceneAutoDuration', () => {
     })
     expect(
       computeSceneAutoDuration(s, probe({ 'https://x/v.mp4': 6.001 }))
-    ).toBe(6) // round2(max(4, 6.001, 5.107))
+    ).toBe(6.001)
   })
 })
 
@@ -266,7 +266,7 @@ describe('buildScenePlan', () => {
     expect(plan.totalScenesDuration).toBe(8.5)
   })
 
-  it('start offsets accumulate and are rounded to 2 decimals', () => {
+  it('accumulates start offsets without rounding each scene', () => {
     const doc = docWith({
       scenes: [
         { id: 'a', duration: 1.333 },
@@ -275,9 +275,8 @@ describe('buildScenePlan', () => {
       ],
     })
     const plan = buildScenePlan(doc, noProbe)
-    // round2 applies at each step: 1.333→1.33, then 1.33+2.333=3.663→3.66
-    expect(plan.entries.map((e) => e.start)).toEqual([0, 1.33, 3.66])
-    expect(plan.totalScenesDuration).toBe(6.66)
+    expect(plan.entries.map((e) => e.start)).toEqual([0, 1.333, 3.666])
+    expect(plan.totalScenesDuration).toBe(6.666)
   })
 
   it('backgroundColor resolves scene → project → #ffffff', () => {

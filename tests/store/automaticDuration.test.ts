@@ -94,6 +94,20 @@ describe('automatic project timing', () => {
     expect(length()).toBe(12)
   })
 
+  it('matching follows a short narration without looping or extending the scene', () => {
+    const p = useProjectStore()
+    const scene = p.addScene()
+    p.addAudio(scene._id, { src: 'voice.wav' }, { sourceDuration: 4 })
+    const bed = p.addAudio(scene._id, { src: 'song.wav', matchDuration: true },
+      { sourceDuration: 90, extendDurationTo: 90 })
+    expect(length()).toBe(4)
+    expect(bed.audioEnd).toBeUndefined()
+    expect(resolveAudioTiming(bed, 4, 2)).toMatchObject({ exit: 4, stop: 2, loop: false })
+    p.patchAudio(bed._id, { loop: true })
+    expect(resolveAudioTiming(bed, 4, 2)).toMatchObject({ exit: 4, stop: 4, loop: true })
+    expect(useRenderPayload()().scenes[0].audios[1]).toMatchObject({ loop: true, matchDuration: true })
+  })
+
   it('round-trips auto mode and minimum without baking the computed end into the document', () => {
     const p = useProjectStore()
     p.patchProject({ duration: 4 })
@@ -128,7 +142,8 @@ describe('automatic project timing', () => {
       duration: 12,
     })
     expect(payload().duration).toBe(5)
-    expect(payload().audios[0].exit).toBe(5)
+    expect(payload().audios[0].matchDuration).toBe(true)
+    expect(payload().audios[0].exit).toBeUndefined()
     expect(payload().durationMode).toBeUndefined()
     expect(p.doc.duration).toBeUndefined()
     expect(p.doc.audios[0].matchDuration).toBe(true)

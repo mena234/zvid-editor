@@ -38,7 +38,7 @@ export function activeGroupFx(
     if (dur <= 0) continue
     const start = resolveVisualTiming(b, contextDuration).enterBegin
     const t = (time - start) / dur
-    if (t < 0 || t > 1) continue
+    if (t < 0 || t >= 1) continue
     const LA = effectiveLayout(a, projW, projH)
     const LB = effectiveLayout(b, projW, projH)
     const frame = xfadeFrame(a.transition, t, {

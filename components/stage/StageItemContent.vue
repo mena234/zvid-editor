@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { activeAt } from '~/shared/schema/timing'
 import StageTimelineGif from './TimelineGif.vue'
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { VisualDoc } from '~/shared/schema/types'
@@ -225,7 +226,7 @@ const targetMediaTime = computed(() => {
 })
 
 const isItemVisible = computed(
-  () => props.time >= timing.value.enterBegin && props.time <= timing.value.exitEnd
+  () => activeAt(props.time, timing.value.enterBegin, timing.value.exitEnd)
 )
 
 /* offscreen videos hold at preload=metadata so they never contend with the
@@ -627,6 +628,15 @@ const hasCustomCode = computed(
 const needsIframe = computed(() => hasCustomCode.value && !!props.item.customCode?.js)
 const cssOnlyCode = computed(() => hasCustomCode.value && !needsIframe.value)
 
+const animationMs = computed(() => project.isImage || !isItemVisible.value ? undefined
+  : Math.max(0, props.time - timing.value.enterBegin) * 1000)
+const codeFrame = ref<HTMLIFrameElement>()
+function seekFrame() {
+  if (animationMs.value === undefined) return
+  codeFrame.value?.contentWindow?.postMessage({ type: 'zvid-time', ms: animationMs.value }, '*')
+}
+watch(animationMs, seekFrame)
+
 const iframeDoc = computed(() => {
   if (!hasCustomCode.value) return ''
   return buildIframeDoc({
@@ -743,6 +753,8 @@ const iframeDoc = computed(() => {
     <iframe
       v-if="needsIframe"
       class="code-frame"
+      ref="codeFrame"
+      @load="seekFrame"
       :srcdoc="iframeDoc"
       sandbox="allow-scripts"
       scrolling="no"
@@ -750,6 +762,7 @@ const iframeDoc = computed(() => {
     />
     <StageShadowContent
       v-else-if="cssOnlyCode"
+      :time-ms="animationMs"
       :item-id="item._id"
       :html="textHtml"
       :plain-text="!item.html"
@@ -795,6 +808,8 @@ const iframeDoc = computed(() => {
     <iframe
       v-if="needsIframe"
       class="code-frame"
+      ref="codeFrame"
+      @load="seekFrame"
       :srcdoc="iframeDoc"
       sandbox="allow-scripts"
       scrolling="no"
@@ -803,6 +818,7 @@ const iframeDoc = computed(() => {
     <StageShadowContent
       v-else
       :item-id="item._id"
+      :time-ms="animationMs"
       :svg="svgMarkup"
       :style-object="item.style"
       :custom-css="item.customCode?.css"

@@ -14,7 +14,7 @@ import {
 
 /**
  * Invisible audio playback engine (M5): one HTMLAudioElement per audio item,
- * honoring enter/exit windows, source trim, volume, speed and auto-loop.
+ * honoring enter/exit windows, source trim, volume, speed and explicit repetition.
  * Video items' own audio plays through their stage <video> elements.
  */
 const { project, editor, contextAudios, contextDuration, scenePlan, activeScene } =
@@ -113,18 +113,20 @@ function sync() {
     seen.add(doc._id)
     const el = elementFor(doc)
     const probed = probe('audio', doc.src)
-    const timing = resolveAudioTiming(doc, ctxDur, probed.duration)
+    const timing = resolveAudioTiming(doc, ctxDur, Number.isFinite(el.duration) ? el.duration : probed.duration)
     const local = t - offset - timing.enter
-    const windowDur = timing.exit - timing.enter
+    const windowDur = timing.stop - timing.enter
     const active = editor.playing && local >= 0 && local < windowDur
 
     setPreviewVolume(el, timing.volume, editor.muted, active)
-    el.playbackRate = clamp(timing.speed * editor.playbackRate, 0.25, 4)
+    const rate = timing.speed * editor.playbackRate
+    try { el.playbackRate = rate } catch { el.playbackRate = clamp(rate, 0.25, 4) }
 
     if (active) {
-      const trimmed = Math.max(0.05, timing.audioEnd - timing.audioBegin)
-      const srcT = timing.audioBegin + ((local * timing.speed) % trimmed)
-      if (Math.abs(el.currentTime - srcT) > 0.3) {
+      const elapsed = timing.loop ? local % timing.pass : local
+      const srcT = timing.audioBegin + elapsed * timing.speed
+      if (el.ended && !timing.loop && srcT >= el.duration - 0.04) continue
+      if (el.paused || Math.abs(el.currentTime - srcT) > 0.075) {
         try {
           el.currentTime = srcT
         } catch {

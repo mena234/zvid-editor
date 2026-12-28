@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { activeAt } from '~/shared/schema/timing'
 import { computed, inject, onBeforeUnmount } from 'vue'
 import type { VisualDoc } from '~/shared/schema/types'
 import { canonicalVisualType } from '~/shared/schema/types'
@@ -39,7 +40,7 @@ const layout = computed(() =>
 const timing = computed(() => resolveVisualTiming(props.item, props.contextDuration))
 
 const visible = computed(
-  () => props.time >= timing.value.enterBegin && props.time <= timing.value.exitEnd
+  () => activeAt(props.time, timing.value.enterBegin, timing.value.exitEnd)
 )
 
 /* enter/exit animation — exact xfade composite (item vs transparent canvas
@@ -58,7 +59,7 @@ const animFx = computed<{ frame: XfadeFrameCss; role: 'a' | 'b' } | null>(() => 
     rasterScale: deviceScale(stageCtx.scale),
   }
   if (item.enterAnimation && t >= tm.enterBegin && t < tm.enterEnd) {
-    const p = itemAnimationProgress(t, tm.enterBegin, tm.enterEnd, tm.enterBegin, item.frameRate ?? 30)
+    const p = itemAnimationProgress(t, tm.enterBegin, tm.enterEnd, tm.enterBegin, project.defaults.frameRate)
     return {
       frame: xfadeFrame(item.enterAnimation, p, { mode: 'enter', ...base }),
       role: 'b',
@@ -69,10 +70,10 @@ const animFx = computed<{ frame: XfadeFrameCss; role: 'a' | 'b' } | null>(() => 
   if (
     item.exitAnimation &&
     !transitionSuppressed &&
-    t > tm.exitBegin &&
-    t <= tm.exitEnd
+    t >= tm.exitBegin &&
+    t < tm.exitEnd
   ) {
-    const p = itemAnimationProgress(t, tm.exitBegin, tm.exitEnd, tm.enterBegin, item.frameRate ?? 30)
+    const p = itemAnimationProgress(t, tm.exitBegin, tm.exitEnd, tm.enterBegin, project.defaults.frameRate)
     return {
       frame: xfadeFrame(item.exitAnimation, p, { mode: 'exit', ...base }),
       role: 'a',

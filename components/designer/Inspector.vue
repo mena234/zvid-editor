@@ -735,8 +735,7 @@ function patchBg(part: Record<string, any>) {
           />
         </UiField>
         <p class="hint">
-          The render captures one loop and repeats it for the element's whole
-          time on screen. Entrances play at the start of each loop.
+          Finite entrances play once. Infinite animations repeat while the element is visible.
         </p>
       </UiSection>
     </template>

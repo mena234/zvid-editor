@@ -24,6 +24,7 @@ import {
  */
 const props = defineProps<{
   itemId: string
+  timeMs?: number
   html?: string
   /** Escaped plain text retains authored newlines; HTML keeps CSS defaults. */
   plainText?: boolean
@@ -85,6 +86,25 @@ function runFit(container: HTMLElement) {
   if (factor < 1) applyFitFactor(container, factor)
 }
 
+let animations: Animation[] = []
+function seek() {
+  if (props.timeMs === undefined) {
+    animations = []
+    return
+  }
+  if (!animations.length || animations.some(a => a.playState === 'idle')) {
+    // v-show cancels CSS effects while an item or its scene is hidden.
+    // Reacquire them after Vue reveals it, including on a backwards seek.
+    const container = host.value?.shadowRoot?.querySelector('.container')
+    animations = container?.getAnimations?.({ subtree: true }) ?? []
+  }
+  for (const animation of animations) {
+    animation.pause()
+    animation.currentTime = props.timeMs
+  }
+}
+watch(() => props.timeMs, seek, { flush: 'post' })
+
 function build() {
   const el = host.value
   if (!el) return
@@ -114,6 +134,8 @@ function build() {
   ro?.disconnect()
   const container = shadow.querySelector('.container') as HTMLElement | null
   if (container) runFit(container)
+  animations = []
+  seek()
   if (container && !props.svg) {
     ro = new ResizeObserver(() => {
       if (skipMeasure()) return

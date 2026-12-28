@@ -227,3 +227,19 @@ describe('buildStockVisual — drop-point placement and scale math', () => {
     expect(item.anchor).toBe('center-center')
   })
 })
+
+it('leaves an image open-ended in automatic scenes', () => {
+  const image = buildStockVisual({ kind: 'IMAGE', src: 'test.png' }, {
+    playhead: 1, contextDuration: 10, projectWidth: 1920, projectHeight: 1080,
+    autoDuration: true,
+  })
+  expect(image.enterBegin).toBe(1)
+  expect(image.exitEnd).toBeUndefined()
+})
+
+it('a new video in an automatic scene can set the full length', () => {
+  const opts = { playhead: 0, contextDuration: 10, projectWidth: 1920,
+    projectHeight: 1080, autoDuration: true }
+  expect(buildStockVisual({ kind: 'VIDEO', src: 'clip.mp4', duration: 19 }, opts).exitEnd).toBe(19)
+  expect(buildStockVisual({ kind: 'VIDEO', src: 'clip.mp4' }, opts).exitEnd).toBeUndefined()
+})

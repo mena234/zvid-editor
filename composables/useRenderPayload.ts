@@ -24,16 +24,8 @@ export function useRenderPayload() {
     const payload = exportProject(doc)
     delete payload.durationMode
     payload.duration = duration
-    const resolveAudio = (items: any[], end: number) => {
-      for (const audio of items ?? []) {
-        if (audio.matchDuration) audio.exit = end
-        delete audio.matchDuration
-      }
-    }
-    resolveAudio(payload.audios, duration)
     payload.scenes?.forEach((scene: any, index: number) => {
       scene.duration = plan.entries[index].duration
-      resolveAudio(scene.audios, scene.duration)
     })
     return payload
   }

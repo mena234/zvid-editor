@@ -12,17 +12,9 @@ import {
   libraryErrorMessage,
   type LibraryItem,
 } from '~/composables/useLibrary'
-import { round3 } from '~/utils/time'
 
-const { project, editor, contextDuration } = useEditorContext()
+const { project, editor, defaultTiming } = useEditorContext()
 
-function defaultTiming() {
-  const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
-  return {
-    enterBegin: t0 || undefined,
-    exitEnd: round3(Math.min(contextDuration.value, t0 + 5)),
-  }
-}
 
 const SHAPE_PAGE_SIZE = 24
 /* Categories map to slug/description prefixes baked into the catalog

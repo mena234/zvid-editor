@@ -40,13 +40,11 @@ describe('active window detection', () => {
     expect(fx!.styleById.get('B')!.transform).toBe('translateX(100px)')
     expect(fx!.plates).toEqual([])
   })
-  it('t=0 and t=1 boundaries are inclusive', () => {
+  it('the first frame belongs to the transition and the end belongs to the incoming item', () => {
     const at4 = run(pair(), 4)
     expect(at4!.styleById.get('A')!.transform).toBe('translateX(0px)')
     expect(at4!.styleById.get('B')!.transform).toBe('translateX(200px)')
-    const at5 = run(pair(), 5)
-    expect(at5!.styleById.get('A')!.transform).toBe('translateX(-200px)')
-    expect(at5!.styleById.get('B')!.transform).toBe('translateX(0px)')
+    expect(run(pair(), 5)).toBeNull()
   })
   it('outside the window returns null', () => {
     expect(run(pair(), 3.999)).toBeNull()

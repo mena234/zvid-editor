@@ -20,6 +20,7 @@ const timing = computed(() =>
 
 const loopInfo = computed(() => {
   const t = timing.value
+  if (!t.loop) return null
   const trimmed = Math.max(0.01, t.audioEnd - t.audioBegin) / t.speed
   const window_ = t.exit - t.enter
   if (trimmed >= window_ - 0.01) return null
@@ -61,6 +62,13 @@ function patch(p: Record<string, any>) {
         <input type="checkbox" :checked="!!audio.matchDuration" @change="patch({ matchDuration: ($event.target as HTMLInputElement).checked || undefined })" />
         {{ activeScene ? 'Match scene length' : 'Match project length' }}
       </label>
+      <label class="hint">
+        <input type="checkbox" :checked="audio.loop === true" @change="patch({ loop: ($event.target as HTMLInputElement).checked })" />
+        Loop trimmed audio
+      </label>
+      <p v-if="!timing.loop && timing.stop < timing.exit" class="hint">
+        Audio plays once. The remaining time is silent.
+      </p>
       <div class="grid-2">
         <UiField label="Starts at (enter)">
           <UiNumberInput
@@ -114,7 +122,7 @@ function patch(p: Record<string, any>) {
       </div>
       <p v-if="loopInfo" class="hint">
         <UiIcon name="loop" :size="11" /> The {{ loopInfo.segment }}s segment
-        auto-loops ×{{ loopInfo.loops }} to fill the window.
+        plays up to ×{{ loopInfo.loops }} to fill the window.
       </p>
     </UiSection>
 

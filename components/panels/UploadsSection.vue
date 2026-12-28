@@ -139,6 +139,7 @@ function addItem(item: UploadItem) {
     return
   }
   const visual = buildStockVisual(payloadOf(item), {
+    autoDuration: project.isAutomaticContext(editor.context),
     playhead: editor.playhead,
     contextDuration: currentDuration,
     projectWidth: project.defaults.width,

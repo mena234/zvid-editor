@@ -496,6 +496,9 @@ describe('resolveAudioTiming', () => {
 
   it('bare audio fills the timeline with defaults', () => {
     expect(resolveAudioTiming(aud(), D)).toEqual({
+      stop: 10,
+      pass: 10,
+      loop: false,
       enter: 0,
       exit: 10,
       audioBegin: 0,
@@ -512,10 +515,11 @@ describe('resolveAudioTiming', () => {
     expect(t.exit).toBe(4)
   })
 
-  it('a probed source longer than the timeline caps audioEnd at duration + audioBegin', () => {
+  it('keeps the full source available for speed changes while capping playback', () => {
     const t = resolveAudioTiming(aud({ audioBegin: 5 }), D, 30)
     expect(t.audioBegin).toBe(5)
-    expect(t.audioEnd).toBe(15) // min(30, 10 + 5)
+    expect(t.audioEnd).toBe(30)
+    expect(t.stop).toBe(10)
     expect(t.exit).toBe(10) // min(0 + (15-5)/1, 10)
   })
 
@@ -541,9 +545,10 @@ describe('resolveAudioTiming', () => {
     expect(t.exit).toBe(4)
   })
 
-  it('an explicit exit at or before enter is ignored (falls back to derived)', () => {
+  it('an invalid explicit exit produces an empty audible interval for validation', () => {
     const t = resolveAudioTiming(aud({ enter: 5, exit: 3, audioBegin: 0, audioEnd: 2 }), D)
-    expect(t.exit).toBe(7) // 5 + 2/1
+    expect(t.exit).toBe(3)
+    expect(t.stop).toBeLessThanOrEqual(t.enter)
   })
 
   it('placeholder exit ("{{var}}") falls back to the derived exit', () => {

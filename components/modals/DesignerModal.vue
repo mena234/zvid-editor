@@ -18,11 +18,10 @@ import {
   type LibraryItem,
 } from '~/composables/useLibrary'
 import { loadGoogleFont } from '~/utils/fonts'
-import { round3 } from '~/utils/time'
 import { useTemplateVars } from '~/composables/useTemplateVars'
 import { useDesignsStore } from '~/stores/designs'
 
-const { project, editor, contextDuration, activeScene } = useEditorContext()
+const { project, editor, defaultTiming, activeScene } = useEditorContext()
 const tvars = useTemplateVars()
 const designs = useDesignsStore()
 
@@ -238,13 +237,6 @@ async function applyTemplate(item: LibraryItem) {
 }
 
 /* ---------------- insert / update ---------------- */
-function defaultTiming() {
-  const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
-  return {
-    enterBegin: t0 || undefined,
-    exitEnd: round3(Math.min(contextDuration.value, t0 + 5)),
-  }
-}
 
 /** True when any layer references a {{variable}} (drives the toolbar toggle). */
 const usesVars = computed(() =>

@@ -6,6 +6,7 @@ import { useProjectStore } from '~/stores/project'
 import { useEditorStore } from '~/stores/editor'
 import { useAuthStore } from '~/stores/auth'
 import { useReviewCampaignStore } from '~/stores/reviewCampaign'
+import { useMediaProbe } from '~/composables/useMediaProbe'
 import { validateProjectDoc } from '~/shared/schema/validate'
 import { useEditorContext } from '~/composables/useEditorContext'
 import { useRenderPayload } from '~/composables/useRenderPayload'
@@ -18,6 +19,7 @@ import {
 } from '~/utils/renderSocket'
 
 const project = useProjectStore()
+const { probeDuration } = useMediaProbe()
 const editor = useEditorStore()
 const auth = useAuthStore()
 const reviewCampaign = useReviewCampaignStore()
@@ -25,9 +27,10 @@ const { totalDuration } = useEditorContext()
 const renderPayload = useRenderPayload()
 const dashUrl = useRuntimeConfig().public.dashUrl
 
-const errors = computed(() =>
-  validateProjectDoc(project.doc).filter((i) => i.level === 'error')
-)
+const issues = computed(() => validateProjectDoc(project.resolvedPreviewDoc, probeDuration))
+const errors = computed(() => issues.value.filter(i => i.level === 'error'))
+const notices = computed(() => issues.value.filter(i => i.code && i.code !== 'minor_frame_gap'))
+const minorGaps = computed(() => issues.value.filter(i => i.code === 'minor_frame_gap'))
 
 /* image projects: format/quality/transparency knobs live on the doc so they
    round-trip through save/export like every other project setting */
@@ -310,6 +313,16 @@ onBeforeUnmount(() => {
       <a :href="`${dashUrl}/videos`" target="_blank" rel="noopener">your dashboard</a>
       for download until its output expiry date.
     </p>
+
+    <div v-if="notices.length" class="block" role="status">
+      <b>Check timing before rendering</b>
+      <p v-for="(notice, i) in notices" :key="i">{{ notice.message }}</p>
+      <p class="hint">You can still render this project.</p>
+    </div>
+    <details v-if="minorGaps.length" class="hint">
+      <summary>Brief frame gaps ({{ minorGaps.length }})</summary>
+      <p v-for="(notice, i) in minorGaps" :key="i">{{ notice.message }}</p>
+    </details>
 
     <div v-if="errors.length" class="block err-block">
       <b>{{ errors.length }} validation error(s) must be fixed first:</b>

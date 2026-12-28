@@ -1,3 +1,4 @@
+import { activeAt } from '~/shared/schema/timing'
 import type { VisualDoc } from '~/shared/schema/types'
 import { canonicalVisualType } from '~/shared/schema/types'
 import {
@@ -43,7 +44,7 @@ export function effectiveLayout(
 
 export function isVisibleAt(item: VisualDoc, t: number, contextDuration: number) {
   const timing = resolveVisualTiming(item, contextDuration)
-  return t >= timing.enterBegin && t <= timing.exitEnd
+  return activeAt(t, timing.enterBegin, timing.exitEnd)
 }
 
 export { resolveVisualTiming }

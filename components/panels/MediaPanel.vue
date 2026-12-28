@@ -7,13 +7,12 @@ import { useEditorContext } from '~/composables/useEditorContext'
 import { useTemplateVars } from '~/composables/useTemplateVars'
 import { useMediaReplace } from '~/composables/useMediaReplace'
 import { useMediaProbe } from '~/composables/useMediaProbe'
-import { round3 } from '~/utils/time'
 import { visualLabel } from '~/utils/visualLabel'
 import type { UploadKind } from '~/stores/uploads'
 
 const props = defineProps<{ kind: UploadKind }>()
 
-const { project, editor, contextDuration, activeScene } = useEditorContext()
+const { project, editor, defaultTiming, contextDuration, activeScene } = useEditorContext()
 const tvars = useTemplateVars()
 const { tryReplace } = useMediaReplace()
 const { probe } = useMediaProbe()
@@ -51,13 +50,6 @@ const varOptions = computed(() =>
   tvars.placeholderOptions(activeScene.value, 'string')
 )
 
-function defaultTiming() {
-  const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
-  return {
-    enterBegin: t0 || undefined,
-    exitEnd: round3(Math.min(contextDuration.value, t0 + 5)),
-  }
-}
 
 function addFromUrl() {
   const src = mediaUrl.value.trim()

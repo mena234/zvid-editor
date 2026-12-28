@@ -57,6 +57,7 @@ export function parseStockDragData(e: DragEvent): StockDragPayload | null {
 }
 
 export interface StockPlacement {
+  autoDuration?: boolean
   playhead: number
   contextDuration: number
   projectWidth: number
@@ -96,9 +97,10 @@ export function buildStockVisual(
     type: payload.kind,
     src: payload.src,
     enterBegin: t0 || undefined,
-    exitEnd: extendTimeline
-      ? mediaEnd
-      : round3(Math.min(opts.contextDuration, mediaEnd)),
+    exitEnd: opts.autoDuration
+      ? (payload.kind === 'VIDEO' && payload.duration
+        ? mediaEndAtPlayhead(t0, payload.duration) : undefined)
+      : extendTimeline ? mediaEnd : round3(Math.min(opts.contextDuration, mediaEnd)),
   }
   if (opts.at) {
     item.anchor = 'center-center'

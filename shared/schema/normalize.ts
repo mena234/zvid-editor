@@ -204,6 +204,8 @@ const VISUAL_KEY_ORDER = [
 ]
 
 const AUDIO_KEY_ORDER = [
+  'loop',
+  'matchDuration',
   'src',
   'enter',
   'exit',

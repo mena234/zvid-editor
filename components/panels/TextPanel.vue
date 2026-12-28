@@ -3,17 +3,9 @@
    Quick presets add a plain TEXT visual; the Design tab handles animated,
    multi-layer text. */
 import { useEditorContext } from '~/composables/useEditorContext'
-import { round3 } from '~/utils/time'
 
-const { project, editor, contextDuration } = useEditorContext()
+const { project, editor, defaultTiming } = useEditorContext()
 
-function defaultTiming() {
-  const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
-  return {
-    enterBegin: t0 || undefined,
-    exitEnd: round3(Math.min(contextDuration.value, t0 + 5)),
-  }
-}
 
 interface TextPreset {
   key: string

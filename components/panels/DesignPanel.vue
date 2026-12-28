@@ -7,9 +7,8 @@ import { useEditorContext } from '~/composables/useEditorContext'
 import { useAuthStore } from '~/stores/auth'
 import { useDesignsStore, type SavedDesign } from '~/stores/designs'
 import { designToItemPatch } from '~/utils/designer/compile'
-import { round3 } from '~/utils/time'
 
-const { project, editor, contextDuration } = useEditorContext()
+const { project, editor, defaultTiming } = useEditorContext()
 const auth = useAuthStore()
 const designs = useDesignsStore()
 
@@ -42,13 +41,6 @@ function editSelected() {
   if (editor.selectedId) editor.openDesigner(editor.selectedId)
 }
 
-function defaultTiming() {
-  const t0 = round3(Math.min(editor.playhead, Math.max(0, contextDuration.value - 1)))
-  return {
-    enterBegin: t0 || undefined,
-    exitEnd: round3(Math.min(contextDuration.value, t0 + 5)),
-  }
-}
 
 /** Insert a saved design onto the stage (same mapping as the studio's Insert). */
 function useDesign(d: SavedDesign) {

@@ -132,3 +132,39 @@ test('adding URL audio at the endpoint leaves a playable timeline window', async
   await expect(page.locator('.aclip')).toHaveCount(1)
   expect((await page.locator('.aclip').boundingBox())!.width).toBeGreaterThan(30)
 })
+
+test('matching does not repeat a trimmed cue unless Loop trimmed audio is enabled', async ({ page }) => {
+  await observeGainNodes(page)
+  await openEditor(page)
+  await loadProject(page, {
+    ...BASE,
+    audios: [{ src: fx('tone.mp3'), audioBegin: .2, audioEnd: .8,
+      matchDuration: true, volume: 1.1 }],
+  })
+  await page.evaluate(() => {
+    const { project, editor } = (window as any).__zvidTest
+    editor.selectAudio(project.doc.audios[0]._id)
+    editor.openInspector()
+  })
+  const loop = page.getByRole('checkbox', { name: 'Loop trimmed audio' })
+  await expect(loop).not.toBeChecked()
+  await expect(page.locator('.loop-mark')).toHaveCount(0)
+  const playing = () => page.evaluate(() => {
+    const entry = (window as any).__previewGains.findLast((r: any) => r.media?.tagName === 'AUDIO')
+    return entry?.media.readyState >= 2 ? !entry.media.paused : null
+  })
+  await expect.poll(playing).toBe(false)
+  await page.evaluate(() => {
+    const { editor } = (window as any).__zvidTest
+    editor.seek(2)
+    editor.playing = true
+  })
+  await expect.poll(() => page.evaluate(() => (window as any).__zvidTest.editor.playhead)).toBeGreaterThan(2.1)
+  expect(await playing()).toBe(false)
+  await loop.check()
+  await expect.poll(playing).toBe(true)
+  await expect(page.locator('.loop-mark').first()).toBeVisible()
+  expect((await exportedDoc(page)).audios[0]).toMatchObject({ loop: true, matchDuration: true })
+  await loop.uncheck()
+  await expect.poll(playing).toBe(false)
+})

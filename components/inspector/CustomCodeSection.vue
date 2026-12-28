@@ -39,7 +39,7 @@ const jsWarning = computed(() => {
   <UiSection title="Animation code (customCode)" collapsible :start-open="enabled">
     <p class="hint">
       CSS <code>@keyframes</code> and/or JS (Web Animations API) captured at
-      render time as a looping frame sequence. Target the classes in your own
+      render time. Finite animations stop according to their CSS fill mode. Target the classes in your own
       markup.
     </p>
     <UiField label="CSS">
@@ -64,8 +64,8 @@ const jsWarning = computed(() => {
     </UiField>
     <p v-if="jsWarning" class="hint warn">⚠ {{ jsWarning }}</p>
     <UiField
-      label="Loop duration"
-      :hint="`Length of ONE animation loop (max ${MAX_CUSTOM_CODE_ANIMATION_DURATION}s). Auto-detected when empty.`"
+      label="Infinite loop duration"
+      :hint="`Cycle length for infinite animations (max ${MAX_CUSTOM_CODE_ANIMATION_DURATION}s). Auto-detected when empty.`"
     >
       <UiNumberInput
         :model-value="cc.animationDuration"

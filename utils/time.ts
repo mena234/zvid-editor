@@ -43,8 +43,8 @@ export function itemAnimationProgress(
   const rate = Number.isFinite(fps) && fps > 0 ? fps : 30
   const frame = Math.floor(time * rate + 1e-7)
   const itemStartFrame = Math.trunc(itemBegin / (1 / rate))
-  const localOffset = Math.round(Number((begin - itemBegin).toFixed(2)) * rate)
-  const duration = Math.max(1, Math.round(Number((end - begin).toFixed(2)) * rate))
+  const localOffset = Math.round((begin - itemBegin) * rate)
+  const duration = Math.max(1, Math.round((end - begin) * rate))
   return clamp((frame - itemStartFrame - localOffset) / duration, 0, 1)
 }
 

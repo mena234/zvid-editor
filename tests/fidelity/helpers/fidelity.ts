@@ -174,7 +174,9 @@ export async function captureStage(
   // centered in odd leftover space), which would grow the capture by 1px
   await page.screenshot({
     path: outPng,
-    animations: 'disabled',
+    // Playwright fast-forwards finite animations when disabled, including
+    // WAAPI effects explicitly paused by the timeline.
+    animations: config.visuals?.some((item: any) => item.customCode) || config.scenes?.some((scene: any) => scene.visuals?.some((item: any) => item.customCode)) ? 'allow' : 'disabled',
     clip: { x: Math.round(box.x), y: Math.round(box.y), width, height },
   })
   return outPng

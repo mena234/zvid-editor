@@ -57,14 +57,17 @@ const label = computed(() => {
   }
 })
 
-/* loop segments: source shorter than the timeline window auto-loops */
+/* Only authored repeats get markers. */
 const loopMarkers = computed(() => {
   const t = timing.value
-  const trimmed = Math.max(0.01, t.audioEnd - t.audioBegin) / t.speed
+  if (!t.loop) return []
+  const trimmed = Math.max(0.01, t.pass)
   const window_ = t.exit - t.enter
   if (trimmed >= window_ - 0.01) return []
   const marks: number[] = []
-  for (let x = trimmed; x < window_; x += trimmed) {
+  // Avoid generating thousands of indistinguishable DOM nodes when zoomed out.
+  const step = trimmed * Math.max(1, Math.ceil(2 / (trimmed * props.pxPerSec)))
+  for (let x = step; x < window_; x += step) {
     marks.push((x / window_) * 100)
   }
   return marks
@@ -92,14 +95,14 @@ watchEffect(() => {
 
   const t = timing.value
   const sourceDur = wf?.duration ?? t.audioEnd
-  const trimmed = Math.max(0.01, t.audioEnd - t.audioBegin)
   const windowDur = Math.max(0.01, t.exit - t.enter)
 
   if (wf?.status === 'ok' && wf.peaks.length && sourceDur > 0) {
     const peaks = wf.peaks
     for (let x = 0; x < w; x += 2) {
       const tt = (x / w) * windowDur // time within clip window
-      const srcT = t.audioBegin + ((tt * t.speed) % trimmed)
+      if (tt >= t.stop - t.enter) break
+      const srcT = t.audioBegin + (t.loop ? tt % t.pass : tt) * t.speed
       const idx = Math.min(peaks.length - 1, Math.floor((srcT / sourceDur) * peaks.length))
       const p = peaks[idx] ?? 0
       const bar = Math.max(1, p * (h - 6))
@@ -109,6 +112,7 @@ watchEffect(() => {
     // fallback flat pattern
     ctx.globalAlpha = 0.35
     for (let x = 0; x < w; x += 3) {
+      if (x / w * windowDur >= t.stop - t.enter) break
       const p = 0.25 + 0.2 * Math.sin(x / 6)
       const bar = p * (h - 8)
       ctx.fillRect(x, (h - bar) / 2, 1.4, bar)
@@ -166,7 +170,7 @@ function onMove(e: PointerEvent) {
     const shift = nb - g.t0.enter
     const patch: Record<string, any> = {
       enter: round3(nb),
-      exit: round3(g.t0.exit + shift),
+      ...(props.audio.matchDuration ? {} : { exit: round3(g.t0.exit + shift) }),
     }
     const laneEl = document
       .elementFromPoint(e.clientX, e.clientY)
@@ -241,7 +245,7 @@ onBeforeUnmount(cancelGesture)
       :key="i"
       class="loop-mark"
       :style="{ left: `${m}%` }"
-      title="Source loops here (auto-loop)"
+      title="Source loops here"
     />
     <div class="trim l" @pointerdown="beginGesture($event, 'trim-l')" />
     <div class="trim r" @pointerdown="beginGesture($event, 'trim-r')" />

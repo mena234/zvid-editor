@@ -119,7 +119,7 @@ function onDragStart(e: DragEvent, item: StockItem) {
 function addItem(item: StockItem) {
   if (item.kind === 'image' && tryReplace('image', item.src)) return
   if (item.kind === 'audio') {
-    const added = project.addAudio(editor.context, { src: item.src }, {
+    const added = project.addAudio(editor.context, { src: item.src, matchDuration: true }, {
       currentDuration: contextDuration.value,
       sourceDuration: item.duration,
     })
@@ -131,6 +131,7 @@ function addItem(item: StockItem) {
     return
   }
   const visual = buildStockVisual(payloadOf(item), {
+    autoDuration: project.isAutomaticContext(editor.context),
     playhead: editor.playhead,
     contextDuration: contextDuration.value,
     projectWidth: project.defaults.width,

@@ -9,9 +9,13 @@ import { canonicalVisualType } from './types'
 import type { ProjectDoc, VisualDoc, SceneDoc } from './types'
 import { resolveVisualTiming, resolveProjectDefaults } from './defaults'
 import { projectTotalDuration, computeSceneAutoDuration } from './scenePlan'
+import { timingNotices, type TimingNotice, type LengthLookup } from './timing'
 import { sceneIdError } from './sceneId'
 
 export interface ValidationIssue {
+  code?: TimingNotice['code']
+  start?: number
+  end?: number
   level: 'error' | 'warning'
   path: string
   message: string
@@ -392,7 +396,7 @@ function checkImageProject(doc: ProjectDoc, issues: ValidationIssue[]) {
   })
 }
 
-export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
+export function validateProjectDoc(doc: ProjectDoc, probeDuration: LengthLookup = () => undefined): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const defaults = resolveProjectDefaults(doc)
   const isImage = doc.type === 'image'
@@ -431,11 +435,11 @@ export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
   if (!isImage && typeof doc.duration === 'number' && doc.duration <= 0) {
     issues.push({ level: 'error', path: 'duration', message: 'duration must be > 0.' })
   }
-  if (!isImage && doc.frameRate !== undefined && (doc.frameRate <= 0 || doc.frameRate > 120)) {
+  if (!isImage && typeof doc.frameRate === 'number' && (!Number.isInteger(doc.frameRate) || doc.frameRate <= 0 || doc.frameRate > 60)) {
     issues.push({
       level: 'error',
       path: 'frameRate',
-      message: 'frameRate must be between 1 and 120.',
+      message: 'frameRate must be an integer between 1 and 60.',
     })
   }
   if ((doc.resolution === 'custom' || !doc.resolution) && (!doc.width || !doc.height)) {
@@ -456,7 +460,7 @@ export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
 
   // root visuals of a scenes project overlay the WHOLE movie — resolve their
   // open-ended timing against the total, not the (often unset) doc duration
-  const rootDuration = projectTotalDuration(doc, () => undefined)
+  const rootDuration = projectTotalDuration(doc, probeDuration)
   doc.visuals.forEach((v, i) =>
     checkVisual(v, `visuals[${i}]`, rootDuration, issues)
   )
@@ -471,7 +475,7 @@ export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
         message: `"${a.src}" is a local path — it must exist on the render machine.`,
       })
     if (
-      a.exit !== undefined &&
+      !a.matchDuration && a.exit !== undefined &&
       a.enter !== undefined &&
       !hasVar(a.exit) &&
       !hasVar(a.enter) &&
@@ -499,7 +503,7 @@ export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
 
   doc.scenes?.forEach((s, i) => {
     checkScene(s, i, doc.scenes!, issues)
-    const sceneDuration = typeof s.duration === 'number' && s.duration > 0 ? s.duration : computeSceneAutoDuration(s, () => undefined)
+    const sceneDuration = typeof s.duration === 'number' && s.duration > 0 ? s.duration : computeSceneAutoDuration(s, probeDuration)
     const sceneIsAuto = !(typeof s.duration === 'number' && s.duration > 0)
     s.visuals.forEach((v, j) => {
       checkVisual(v, `scenes[${i}].visuals[${j}]`, sceneDuration, issues)
@@ -547,5 +551,8 @@ export function validateProjectDoc(doc: ProjectDoc): ValidationIssue[] {
     })
   })
 
+  for (const { field, ...notice } of timingNotices(doc, probeDuration)) {
+    issues.push({ level: 'warning', path: field, ...notice })
+  }
   return issues
 }
