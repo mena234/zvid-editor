@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { videoSeekTime } from '../../utils/videoTimeline'
+import { videoLoop, videoPhase } from '../../shared/schema/timing'
+
+it('uses the trim or loaded duration and wraps even sub-frame playback offsets', () => {
+  expect(videoLoop({ videoEnd: 3 })).toBeUndefined()
+  expect(videoLoop({ loop: false, videoEnd: 3 })).toBeUndefined()
+  expect(videoLoop({ loop: true, videoBegin: 2 }, 2)).toBeUndefined()
+  const loop = videoLoop({ loop: true, videoBegin: 0.4, speed: 1.5 }, 1.05)!
+  expect(videoPhase(loop, 13 / 30)).toEqual({ cycle: 1, offset: 0 })
+  expect(videoPhase(loop, 27 / 30)).toEqual({ cycle: 2, offset: 0.05 })
+  expect(videoPhase(loop, 1300 / 30)).toEqual({ cycle: 100, offset: 0 })
+})
 
 describe('browser video seek precision', () => {
   it('rounds fractional boundaries upward by less than a microsecond', () => {

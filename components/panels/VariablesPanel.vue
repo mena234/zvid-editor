@@ -104,7 +104,8 @@ function usedCount(name: string): number {
 function setString(name: string, value: string) {
   project.setVariable(name, value)
 }
-function setNumber(name: string, value: number | undefined) {
+function setNumber(name: string, value: number | string | undefined) {
+  if (typeof value === 'string') return
   project.setVariable(name, value ?? 0)
 }
 function setBoolean(name: string, value: boolean) {
@@ -287,6 +288,7 @@ async function copyPlaceholder(name: string) {
             />
             <UiNumberInput
               v-else-if="typeOf(name) === 'number'"
+              :allow-var="false"
               :model-value="variables[name] as number"
               @update:model-value="setNumber(name, $event)"
             />

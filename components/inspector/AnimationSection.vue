@@ -5,7 +5,7 @@ import { canonicalVisualType } from '~/shared/schema/types'
 import { makeId } from '~/shared/schema/normalize'
 import { useProjectStore } from '~/stores/project'
 import { useEditorContext } from '~/composables/useEditorContext'
-import { resolveVisualTiming } from '~/shared/schema/defaults'
+import { asNum, resolveVisualTiming } from '~/shared/schema/defaults'
 import { round3 } from '~/utils/time'
 
 const props = defineProps<{ item: VisualDoc }>()
@@ -96,12 +96,13 @@ function linkTransition(targetEditorId: string) {
         >
           <UiNumberInput
             :model-value="round3(timing.enterEnd - timing.enterBegin)"
+            :allow-var="false"
             :min="0.05"
             :max="10"
             :step="0.1"
             unit="s"
             @update:model-value="
-              patch({ enterEnd: round3(timing.enterBegin + ($event ?? 0.5)) })
+              patch({ enterEnd: round3(timing.enterBegin + asNum($event, 0.5)) })
             "
           />
         </UiField>
@@ -118,12 +119,13 @@ function linkTransition(targetEditorId: string) {
         <UiField label="Duration" :hint="`Runs ${timing.exitBegin}s → ${timing.exitEnd}s`">
           <UiNumberInput
             :model-value="round3(timing.exitEnd - timing.exitBegin)"
+            :allow-var="false"
             :min="0.05"
             :max="10"
             :step="0.1"
             unit="s"
             @update:model-value="
-              patch({ exitBegin: round3(timing.exitEnd - ($event ?? 0.5)) })
+              patch({ exitBegin: round3(timing.exitEnd - asNum($event, 0.5)) })
             "
           />
         </UiField>

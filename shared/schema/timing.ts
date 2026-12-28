@@ -94,6 +94,24 @@ export function timeline(project: Item, lookup?: LengthLookup, requireBounds = f
   return { ...plan, contentEnd, duration, unknown: unknown || global.unknown };
 }
 
+/** Source times are half-open. Only the final output frame/sample is quantized. */
+export function videoLoop(item: Item, sourceDuration?: number) {
+  if (item.loop !== true) return undefined;
+  const begin = numeric(item.videoBegin);
+  const end = Math.min(numeric(item.videoEnd, numeric(item.videoDuration, Infinity)),
+    numeric(sourceDuration, Infinity));
+  const speed = numeric(item.speed, 1);
+  const length = seconds(end - begin);
+  if (!Number.isFinite(length) || !(length > 0 && speed > 0)) return undefined;
+  return { begin, end, length, speed, pass: length / speed };
+}
+
+export function videoPhase(loop: NonNullable<ReturnType<typeof videoLoop>>, elapsed: number) {
+  const source = Math.max(0, elapsed) * loop.speed;
+  const cycle = Math.floor((source + 1e-9) / loop.length);
+  return { cycle, offset: Math.max(0, seconds(source - cycle * loop.length)) };
+}
+
 export function audioWindow(item: Item, duration: number, sourceDuration?: number) {
   const enter = numeric(item.enter);
   const audioBegin = numeric(item.audioBegin);

@@ -1,4 +1,5 @@
 import type { RawCaption, RawSubtitle, RawSubtitleStyles, RawWord } from './types'
+import { distributeWords as distributeAssWords, joinCaptionWords } from '../ass/vendor/utils/subtitles'
 
 /**
  * Subtitle schema conversion: the wire format is the simplified v2 shape
@@ -19,9 +20,16 @@ export const SUBTITLE_V2_STYLE_KEYS = [
   'margin',
 ] as const
 
-// Shared Unicode tokenization and proportional timing, identical to rendering.
-import { distributeWords as distributeAssWords, joinCaptionWords } from '../ass/vendor/utils/subtitles'
-export function distributeWords(text: string, start: number, end: number): RawWord[] {
+// Imported timings can contain template references until preview resolution.
+// Only concrete seconds can participate in timeline arithmetic.
+export type NumericTiming = { start: number; end: number }
+export function hasNumericTiming<T extends { start: unknown; end: unknown }>(
+  item: T
+): item is T & NumericTiming {
+  return Number.isFinite(item.start) && Number.isFinite(item.end)
+}
+
+export function distributeWords(text: string, start: number, end: number): (RawWord & NumericTiming)[] {
   return distributeAssWords(text, start, end).map((word) => ({ ...word }))
 }
 

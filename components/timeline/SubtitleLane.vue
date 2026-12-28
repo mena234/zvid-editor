@@ -3,13 +3,16 @@ import { computed, onBeforeUnmount } from 'vue'
 import { useProjectStore } from '~/stores/project'
 import { useEditorStore } from '~/stores/editor'
 import { round3, clamp } from '~/utils/time'
+import { hasNumericTiming } from '~/shared/schema/subtitle'
 
 const props = defineProps<{ headerW: number; pxPerSec: number }>()
 
 const project = useProjectStore()
 const editor = useEditorStore()
 
-const captions = computed(() => project.doc.subtitle?.captions ?? [])
+// Keep original indices when a template still has unresolved caption times.
+const captions = computed(() => (project.resolvedPreviewDoc.subtitle?.captions ?? [])
+  .flatMap((caption, index) => hasNumericTiming(caption) ? [{ ...caption, index }] : []))
 
 /* ---------------- gestures ---------------- */
 type Mode = 'move' | 'trim-l' | 'trim-r'
@@ -28,16 +31,20 @@ function beginGesture(e: PointerEvent, index: number, mode: Mode) {
   if (e.button !== 0) return
   e.stopPropagation()
   e.preventDefault()
-  const c = captions.value[index]
+  const c = project.doc.subtitle?.captions[index]
+  if (!c) return
   editor.selectCaption(index)
   if (e.pointerType !== 'touch') editor.openPanel('subtitles')
+  // A drag must never replace a placeholder with a preview value.
+  const words = c.words ?? []
+  if (!hasNumericTiming(c) || !words.every(hasNumericTiming)) return
   gesture = {
     mode,
     index,
     startX: e.clientX,
     start0: c.start,
     end0: c.end,
-    words0: (c.words ?? []).map((w) => ({ ...w })),
+    words0: words.map((w) => ({ ...w })),
     moved: false,
     touch: e.pointerType === 'touch',
   }
@@ -53,7 +60,7 @@ function onMove(e: PointerEvent) {
   const dt = (e.clientX - g.startX) / props.pxPerSec
   if (!g.moved && Math.abs(e.clientX - g.startX) < 3) return
   g.moved = true
-  const c = captions.value[g.index]
+  const c = project.doc.subtitle?.captions[g.index]
   if (!c) return
 
   if (g.mode === 'move') {
@@ -101,22 +108,22 @@ onBeforeUnmount(cancelGesture)
     </div>
     <div class="lane">
       <div
-        v-for="(c, i) in captions"
-        :key="i"
+        v-for="c in captions"
+        :key="c.index"
         class="caption-block"
-        :class="{ selected: editor.selectionKind === 'caption' && editor.selectedCaptionIndex === i }"
+        :class="{ selected: editor.selectionKind === 'caption' && editor.selectedCaptionIndex === c.index }"
         :style="{
           left: `${c.start * pxPerSec}px`,
           width: `${Math.max(8, (c.end - c.start) * pxPerSec)}px`,
         }"
         :title="c.text ?? c.words?.map((w) => w.text).join(' ')"
-        @pointerdown="beginGesture($event, i, 'move')"
+        @pointerdown="beginGesture($event, c.index, 'move')"
       >
         <span class="caption-text">{{
           c.text ?? c.words?.map((w) => w.text).join(' ')
         }}</span>
-        <div class="trim l" @pointerdown="beginGesture($event, i, 'trim-l')" />
-        <div class="trim r" @pointerdown="beginGesture($event, i, 'trim-r')" />
+        <div class="trim l" @pointerdown="beginGesture($event, c.index, 'trim-l')" />
+        <div class="trim r" @pointerdown="beginGesture($event, c.index, 'trim-r')" />
       </div>
     </div>
   </div>

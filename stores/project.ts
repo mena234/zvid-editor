@@ -45,6 +45,7 @@ const IMAGE_STRIPPED_ITEM_FIELDS = [
   'videoBegin',
   'videoEnd',
   'videoDuration',
+  'loop',
   'volume',
   'speed',
 ] as const
@@ -88,6 +89,7 @@ function normalizeLibraryShapes(doc: ProjectDoc) {
 /** Keep a naturally sized media window attached to source trim/speed edits.
  * Deliberately longer/shorter windows keep their authored length. */
 function mediaTimingPatch(item: Record<string, any>, patch: Record<string, any>, audio = false) {
+  if (!audio && (patch.loop ?? item.loop) === true) return patch
   const beginKey = audio ? 'audioBegin' : 'videoBegin'
   const endKey = audio ? 'audioEnd' : 'videoEnd'
   const enterKey = audio ? 'enter' : 'enterBegin'
@@ -799,7 +801,9 @@ export const useProjectStore = defineStore('project', {
       if (canonicalVisualType(v.type) === 'VIDEO') {
         const speed = v.speed ?? 1
         const vb = v.videoBegin ?? 0
-        right.videoBegin = round3(vb + (t - timing.enterBegin) * speed)
+        // Each looped piece owns the same trim. Rebasing past the first
+        // pass could invert it or turn the entire cycle into a suffix.
+        if (v.loop !== true) right.videoBegin = round3(vb + (t - timing.enterBegin) * speed)
         if (right.id) right.id = `${right.id}-b`
       }
       if (!this.isImage) clampDesignTiming(right, ctx, 'end')
@@ -815,6 +819,10 @@ export const useProjectStore = defineStore('project', {
     splitAudioAt(id: string, t: number): AudioDoc | undefined {
       const a = this.audioById(id)
       if (!a) return
+      // Splitting requires a concrete source offset and playback window.
+      // Leave template expressions intact until the author resolves them.
+      if (typeof a.enter === 'string' || typeof a.exit === 'string' ||
+          typeof a.speed === 'string' || typeof a.audioBegin === 'string') return
       const enter = a.enter ?? 0
       const exit = a.exit ?? this.defaults.duration
       if (t <= enter + 0.01 || t >= exit - 0.01) return
@@ -971,12 +979,12 @@ export const useProjectStore = defineStore('project', {
           this.doc.visuals.push(v)
         }
         for (const a of s.audios) {
-          if (a.matchDuration && localDuration !== undefined) {
+          if (a.matchDuration === true && localDuration !== undefined) {
             a.exit = localDuration
             delete a.matchDuration
           }
-          a.enter = round3((a.enter ?? 0) + offset)
-          if (a.exit !== undefined) a.exit = round3(a.exit + offset)
+          if (typeof a.enter !== 'string') a.enter = round3((a.enter ?? 0) + offset)
+          if (typeof a.exit === 'number') a.exit = round3(a.exit + offset)
           this.doc.audios.push(a)
         }
       }

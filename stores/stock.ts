@@ -17,7 +17,7 @@ export interface StockItem {
   credit?: { name?: string; link?: string }
 }
 
-interface StockSearchResponse {
+export interface StockSearchResponse {
   items: StockItem[]
   page: number
   perPage: number

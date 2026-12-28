@@ -58,7 +58,9 @@ const animFx = computed<{ frame: XfadeFrameCss; role: 'a' | 'b' } | null>(() => 
     contentOpaque: OPAQUE_TYPES.has(type.value ?? ''),
     rasterScale: deviceScale(stageCtx.scale),
   }
-  if (item.enterAnimation && t >= tm.enterBegin && t < tm.enterEnd) {
+  // Scene-local subtraction can land just below a boundary (3.4 - 3.1).
+  // Use the same half-open timing check as visibility on the first frame.
+  if (item.enterAnimation && activeAt(t, tm.enterBegin, tm.enterEnd)) {
     const p = itemAnimationProgress(t, tm.enterBegin, tm.enterEnd, tm.enterBegin, project.defaults.frameRate)
     return {
       frame: xfadeFrame(item.enterAnimation, p, { mode: 'enter', ...base }),
@@ -70,8 +72,7 @@ const animFx = computed<{ frame: XfadeFrameCss; role: 'a' | 'b' } | null>(() => 
   if (
     item.exitAnimation &&
     !transitionSuppressed &&
-    t >= tm.exitBegin &&
-    t < tm.exitEnd
+    activeAt(t, tm.exitBegin, tm.exitEnd)
   ) {
     const p = itemAnimationProgress(t, tm.exitBegin, tm.exitEnd, tm.enterBegin, project.defaults.frameRate)
     return {

@@ -233,6 +233,22 @@ test('timing (VIDEO): window fields, ordering validation, trim/speed/volume', as
   await expect
     .poll(async () => await vis(page))
     .toMatchObject({ videoBegin: 0.2, videoEnd: 1.8, speed: 2, volume: 0.5 })
+  const loop = trim.getByRole('checkbox', { name: 'Loop', exact: true })
+  await expect(loop).not.toBeChecked()
+  await loop.check()
+  await expect.poll(() => vis(page)).toMatchObject({ loop: true, exitEnd: 4 })
+  // Seek across two passes, then edit speed and toggle while paused. Each
+  // change should immediately seek the same element at the same playhead.
+  const previewTime = () => page.locator('.stage-frame video').evaluate(
+    (video: HTMLVideoElement) => video.seeking || video.readyState < 2 ? -1 : video.currentTime
+  )
+  await page.evaluate(() => { (window as any).__zvidTest.editor.playhead = 2.8 })
+  await expect.poll(previewTime).toBeCloseTo(0.6, 4)
+  await setNum(trim, 'Playback speed', '1')
+  await expect.poll(previewTime).toBeCloseTo(0.4, 4)
+  await loop.uncheck()
+  await expect.poll(() => vis(page)).toMatchObject({ loop: false })
+  await expect.poll(previewTime).toBeCloseTo(1.8, 4)
 })
 
 test('timing (GIF): playback speed', async ({ page }) => {

@@ -54,6 +54,19 @@ describe('automatic project timing', () => {
     expect(p.doc.duration).toBeUndefined()
   })
 
+  it('keeps a loop window fixed across speed and trim edits, export, reload and split', () => {
+    const p = useProjectStore()
+    const v = p.addVisual('root', {
+      type: 'VIDEO', src: 'clip.mp4', videoBegin: 1, videoEnd: 5, exitEnd: 4, loop: true,
+    })
+    p.patchVisual(v._id, { speed: 2, videoEnd: 2 })
+    expect(length()).toBe(4)
+    p.loadRaw(p.exportRaw())
+    expect(useRenderPayload()().visuals[0]).toMatchObject({ loop: true, videoBegin: 1, videoEnd: 2 })
+    const right = p.splitVisualAt(p.doc.visuals[0]._id, 2.2)
+    expect(right).toMatchObject({ loop: true, videoBegin: 1, videoEnd: 2, exitEnd: 4 })
+  })
+
   it('grows auto scenes and shifts later scenes, while set lengths remain set', () => {
     const p = useProjectStore()
     const a = p.addScene()

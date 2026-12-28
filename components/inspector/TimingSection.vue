@@ -184,6 +184,15 @@ function patchTiming(field: TimingField, v: number | string | undefined) {
           />
         </UiField>
       </div>
+      <label class="loop-control">
+        <input
+          type="checkbox"
+          :checked="item.loop === true"
+          @change="patch({ loop: ($event.target as HTMLInputElement).checked })"
+        />
+        Loop
+      </label>
+      <p class="hint">Repeat the selected video and its audio until the clip disappears.</p>
       <UiField label="Playback speed">
         <UiSlider
           :model-value="item.speed"
@@ -231,6 +240,12 @@ function patchTiming(field: TimingField, v: number | string | undefined) {
 </template>
 
 <style scoped>
+.loop-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

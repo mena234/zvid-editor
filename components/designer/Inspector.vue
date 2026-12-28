@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from 'vue'
+import { asNum } from '~/shared/schema/defaults'
 import type {
   DesignDoc,
   DesignLayer,
@@ -578,7 +579,7 @@ function patchBg(part: Record<string, any>) {
                 :max="15"
                 :step="0.05"
                 unit="s"
-                @update:model-value="patchAnim({ duration: $event ?? currentPreset!.defaults.duration })"
+                @update:model-value="patchAnim({ duration: asNum($event, currentPreset!.defaults.duration) })"
               />
             </UiField>
             <UiField v-if="!currentPreset.infinite" label="Delay">
@@ -588,7 +589,7 @@ function patchBg(part: Record<string, any>) {
                 :max="14"
                 :step="0.05"
                 unit="s"
-                @update:model-value="patchAnim({ delay: $event ?? 0 })"
+                @update:model-value="patchAnim({ delay: asNum($event, 0) })"
               />
             </UiField>
           </div>
@@ -600,7 +601,7 @@ function patchBg(part: Record<string, any>) {
                 :max="1"
                 :step="0.01"
                 unit="s"
-                @update:model-value="patchAnim({ stagger: $event ?? 0.06 })"
+                @update:model-value="patchAnim({ stagger: asNum($event, 0.06) })"
               />
             </UiField>
             <UiField v-if="currentPreset.hasEasing" label="Easing">

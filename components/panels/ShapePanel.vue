@@ -4,7 +4,7 @@
    and search — the 1000-shape catalog is far too heavy to load eagerly.
    Grid previews come from meta.svg in the list response (fetchLibraryContent
    stays as a fallback), so a page render costs one metadata request. */
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { useEditorContext } from '~/composables/useEditorContext'
 import {
   fetchLibraryContent,
@@ -41,7 +41,7 @@ const shapesPending = ref(false)
 const shapesMorePending = ref(false)
 const shapesError = ref('')
 const shapeQuery = ref('')
-const shapeSentinel = ref<HTMLElement | null>(null)
+const shapeSentinel = shallowRef<HTMLElement | null>(null)
 let shapeObserver: IntersectionObserver | null = null
 let shapeQueryTimer: ReturnType<typeof setTimeout> | null = null
 let shapeLoadId = 0

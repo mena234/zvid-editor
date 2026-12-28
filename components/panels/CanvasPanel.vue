@@ -3,7 +3,7 @@
    Served by the orch content library ("canvas-presets" kind) with scroll
    pagination; each tile shows the CDN thumbnail (meta.thumbnail) and plays
    the CDN preview video (meta.preview) while hovered. */
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { useEditorContext } from '~/composables/useEditorContext'
 import {
   fetchLibraryContent,
@@ -24,7 +24,7 @@ const canvasMorePending = ref(false)
 const canvasesError = ref('')
 const addingCanvasSlug = ref('')
 const hoverCanvasSlug = ref('')
-const canvasSentinel = ref<HTMLElement | null>(null)
+const canvasSentinel = shallowRef<HTMLElement | null>(null)
 let canvasObserver: IntersectionObserver | null = null
 
 async function loadCanvasPresets() {

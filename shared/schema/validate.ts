@@ -11,6 +11,7 @@ import { resolveVisualTiming, resolveProjectDefaults } from './defaults'
 import { projectTotalDuration, computeSceneAutoDuration } from './scenePlan'
 import { timingNotices, type TimingNotice, type LengthLookup } from './timing'
 import { sceneIdError } from './sceneId'
+import { hasNumericTiming } from './subtitle'
 
 export interface ValidationIssue {
   code?: TimingNotice['code']
@@ -191,6 +192,9 @@ function checkVisual(
       message: `opacity must be between 0 and 1 (got ${v.opacity}).`,
     })
   }
+  if (v.loop !== undefined && (type !== 'VIDEO' || (typeof v.loop !== 'boolean' && !hasVar(v.loop)))) {
+    issues.push({ level: 'error', path: `${path}.loop`, message: 'Only videos accept a boolean Loop setting.' })
+  }
   if (type === 'VIDEO') {
     if (v.volume !== undefined && v.volume < 0) {
       issues.push({ level: 'error', path, message: 'volume must be ≥ 0.' })
@@ -198,17 +202,13 @@ function checkVisual(
     if (v.speed !== undefined && v.speed <= 0) {
       issues.push({ level: 'error', path, message: 'speed must be > 0.' })
     }
-    if (
-      v.videoBegin !== undefined &&
-      v.videoEnd !== undefined &&
-      !hasVar(v.videoBegin) &&
-      !hasVar(v.videoEnd) &&
-      v.videoEnd <= v.videoBegin
-    ) {
+    const begin = v.videoBegin ?? (v.loop === true ? 0 : undefined)
+    const end = v.videoEnd ?? (v.loop === true ? v.videoDuration : undefined)
+    if (begin !== undefined && end !== undefined && !hasVar(begin) && !hasVar(end) && end <= begin) {
       issues.push({
         level: 'error',
         path,
-        message: `videoEnd (${v.videoEnd}) must be after videoBegin (${v.videoBegin}).`,
+        message: `videoEnd (${end}) must be after videoBegin (${begin}).`,
       })
     }
   }
@@ -264,7 +264,7 @@ function checkScene(
         message: `transitionId "${scene.transitionId}" doesn't match the next scene's id "${next.id}" — the renderer falls back to a hard cut.`,
       })
     }
-    if (scene.transitionDuration !== undefined && scene.transitionDuration <= 0) {
+    if (typeof scene.transitionDuration === 'number' && scene.transitionDuration <= 0) {
       issues.push({
         level: 'error',
         path: `${path}.transitionDuration`,
@@ -347,7 +347,7 @@ function checkImageProject(doc: ProjectDoc, issues: ValidationIssue[]) {
         path: 'quality',
         message: 'quality applies to jpg/webp outputs only (png is lossless).',
       })
-    } else if (doc.quality < 1 || doc.quality > 100) {
+    } else if (typeof doc.quality === 'number' && (doc.quality < 1 || doc.quality > 100)) {
       issues.push({
         level: 'error',
         path: 'quality',
@@ -355,7 +355,7 @@ function checkImageProject(doc: ProjectDoc, issues: ValidationIssue[]) {
       })
     }
   }
-  if (doc.snapshotTime !== undefined && doc.snapshotTime < 0) {
+  if (typeof doc.snapshotTime === 'number' && doc.snapshotTime < 0) {
     issues.push({
       level: 'error',
       path: 'snapshotTime',
@@ -526,7 +526,7 @@ export function validateProjectDoc(doc: ProjectDoc, probeDuration: LengthLookup 
 
   const captions = doc.subtitle?.captions ?? []
   captions.forEach((c, i) => {
-    if (c.end <= c.start) {
+    if (hasNumericTiming(c) && c.end <= c.start) {
       issues.push({
         level: 'error',
         path: `subtitle.captions[${i}]`,
@@ -534,7 +534,8 @@ export function validateProjectDoc(doc: ProjectDoc, probeDuration: LengthLookup 
       })
     }
     c.words?.forEach((w, j) => {
-      if (w.start < c.start - 0.001 || w.end > c.end + 0.001) {
+      if (!hasNumericTiming(w)) return
+      if (hasNumericTiming(c) && (w.start < c.start - 0.001 || w.end > c.end + 0.001)) {
         issues.push({
           level: 'warning',
           path: `subtitle.captions[${i}].words[${j}]`,

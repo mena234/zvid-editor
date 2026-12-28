@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activeAt } from '~/shared/schema/timing'
+import { activeAt, videoLoop, videoPhase } from '~/shared/schema/timing'
 import StageTimelineGif from './TimelineGif.vue'
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { VisualDoc } from '~/shared/schema/types'
@@ -178,6 +178,13 @@ const cropInnerStyle = computed(() => {
 
 /* ---------------- video playback sync ---------------- */
 const videoEl = ref<HTMLVideoElement>()
+const mediaLength = ref<number>()
+watch(() => props.item.src, () => { mediaLength.value = undefined })
+function onVideoMetadata() {
+  mediaFailed.value = false
+  mediaLength.value = videoEl.value?.duration
+  syncVideo()
+}
 const imgEl = ref<HTMLImageElement>()
 const gifCanvas = ref<HTMLCanvasElement>()
 const gifRevision = ref(0)
@@ -216,8 +223,20 @@ function onGifFrame(canvas: HTMLCanvasElement) {
   mediaFailed.value = false
 }
 
+const loop = computed(() => type.value === 'VIDEO'
+  ? videoLoop(props.item, mediaLength.value ?? probeEntry.value?.duration)
+  : undefined)
+const phase = computed(() => {
+  if (!loop.value) return undefined
+  // A paused seek displays the output frame covering the playhead. During
+  // playback use continuous time so the video's audio follows that clock.
+  const fps = project.defaults.frameRate
+  const clock = editor.playing ? props.time : Math.floor(props.time * fps + 1e-7) / fps
+  return videoPhase(loop.value, clock - timing.value.enterBegin)
+})
 const targetMediaTime = computed(() => {
   if (type.value !== 'VIDEO') return 0
+  if (loop.value && phase.value) return videoSeekTime(loop.value.begin + phase.value.offset)
   const vb = props.item.videoBegin ?? 0
   const ve = props.item.videoEnd ?? Infinity
   const speed = props.item.speed ?? 1
@@ -238,6 +257,7 @@ const shouldBufferVideo = computed(
     props.time >= timing.value.enterBegin - 3 && props.time <= timing.value.exitEnd
 )
 
+let lastCycle: number | undefined
 function syncVideo() {
   const v = videoEl.value
   if (!v || type.value !== 'VIDEO') return
@@ -245,11 +265,16 @@ function syncVideo() {
   // CORS-enabled element. Wait for that ref before attaching a Web Audio node.
   if (amplifiedVideo.value && v.crossOrigin !== 'anonymous') return
   const shouldPlay = editor.playing && isItemVisible.value
+  const wrapped = phase.value && phase.value.cycle !== lastCycle
+  lastCycle = shouldPlay ? phase.value?.cycle : undefined
   v.playbackRate = clamp((props.item.speed ?? 1) * editor.playbackRate, 0.07, 16)
   setPreviewVolume(v, props.item.volume ?? 1, editor.muted, shouldPlay)
 
   if (shouldPlay) {
-    if (Math.abs(v.currentTime - targetMediaTime.value) > 0.25) {
+    // Seek explicitly at each wrap, even for trims shorter than the usual
+    // drift tolerance. HTML video.loop would repeat the whole asset.
+    if (wrapped || (loop.value && (v.ended || v.currentTime >= loop.value.end)) ||
+        Math.abs(v.currentTime - targetMediaTime.value) > (loop.value ? 0.06 : 0.25)) {
       v.currentTime = targetMediaTime.value
     }
     if (v.paused) v.play().catch(() => {})
@@ -267,7 +292,8 @@ watch([() => props.time, () => editor.playing, () => editor.muted, isItemVisible
   syncVideo()
 )
 watch(
-  () => [props.item.volume, props.item.speed],
+  () => [props.item.volume, props.item.speed, props.item.loop, props.item.videoBegin,
+    props.item.videoEnd, props.item.videoDuration, timing.value.enterBegin, editor.playbackRate],
   () => syncVideo()
 )
 watch(videoEl, (current, previous) => {
@@ -667,7 +693,7 @@ const iframeDoc = computed(() => {
       :style="cropInnerStyle ?? mediaFitStyle"
       :preload="shouldBufferVideo ? 'auto' : 'metadata'"
       playsinline
-      @loadedmetadata="mediaFailed = false; syncVideo()"
+      @loadedmetadata="onVideoMetadata"
       @loadeddata="mediaReady = true"
       @error="onMediaError"
     />

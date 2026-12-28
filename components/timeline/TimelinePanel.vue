@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEditorContext } from '~/composables/useEditorContext'
 import { usePlayheadJumps } from '~/composables/usePlayheadJumps'
-import { resolveVisualTiming, resolveAudioTiming } from '~/shared/schema/defaults'
+import { asNum, resolveVisualTiming, resolveAudioTiming } from '~/shared/schema/defaults'
 import { useMediaProbe } from '~/composables/useMediaProbe'
 import { contentDuration, projectContentDuration } from '~/shared/schema/scenePlan'
 import { formatTime, clamp, round3 } from '~/utils/time'
@@ -53,8 +53,8 @@ const lastCaptionEnd = computed(() => {
   if (editor.context !== 'root') return 0
 
   let end = 0
-  for (const caption of project.doc.subtitle?.captions ?? []) {
-    if (Number.isFinite(caption.end)) end = Math.max(end, caption.end)
+  for (const caption of project.resolvedPreviewDoc.subtitle?.captions ?? []) {
+    end = Math.max(end, asNum(caption.end, 0))
   }
   return end
 })
@@ -109,7 +109,7 @@ const visualLanes = computed<number[]>(() => {
 
 const audioLanes = computed<number[]>(() => {
   const tracks = new Set<number>(editor.extraAudioTracks)
-  for (const a of contextAudios.value) tracks.add(a.track ?? 0)
+  for (const a of contextAudios.value) tracks.add(asNum(a.track, 0))
   if (!tracks.size) tracks.add(0)
   return [...tracks].sort((a, b) => a - b)
 })
@@ -118,7 +118,7 @@ function visualsInLane(track: number) {
   return contextVisuals.value.filter((v) => (v.track ?? 0) === track)
 }
 function audiosInLane(track: number) {
-  return contextAudios.value.filter((a) => (a.track ?? 0) === track)
+  return contextAudios.value.filter((a) => asNum(a.track, 0) === track)
 }
 
 function addVisualLane() {

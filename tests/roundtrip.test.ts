@@ -201,7 +201,7 @@ function semanticForm(raw: any) {
     subtitle: doc.subtitle,
     scenes: doc.scenes?.map((s) => {
       const { _id, visuals, audios, ...rest } = s
-      const sceneDuration = s.duration && s.duration > 0 ? s.duration : defaults.duration
+      const sceneDuration = typeof s.duration === 'number' && s.duration > 0 ? s.duration : defaults.duration
       return {
         ...rest,
         duration: s.duration ?? -1,

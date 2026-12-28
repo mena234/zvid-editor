@@ -48,6 +48,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@nuxt/schema": "3.19.2",
     "@playwright/test": "^1.61.1",
     "socket.io": "^4.8.3",
     "typescript": "5.9.3",

@@ -1,5 +1,5 @@
 import type { RawSubtitle, RawCaption, RawWord } from '~/shared/schema/types'
-import { distributeWords } from '../shared/schema/subtitle'
+import { distributeWords, hasNumericTiming, type NumericTiming } from '../shared/schema/subtitle'
 import { graphemes, joinCaptionWords } from '../shared/ass/vendor/utils/subtitles'
 
 /**
@@ -14,7 +14,7 @@ export function activeCaptionAt(
   const captions = subtitle?.captions ?? []
   for (let i = 0; i < captions.length; i++) {
     const c = captions[i]
-    if (t >= c.start && t < c.end) return { caption: c, index: i }
+    if (hasNumericTiming(c) && t >= c.start && t < c.end) return { caption: c, index: i }
   }
   return null
 }
@@ -22,7 +22,8 @@ export function activeCaptionAt(
 export function activeWordIndex(caption: RawCaption, t: number): number {
   const words = caption.words ?? []
   for (let i = words.length - 1; i >= 0; i--) {
-    if (t >= words[i].start) return i
+    const start = words[i].start
+    if (typeof start === 'number' && t >= start) return i
   }
   return -1
 }
@@ -109,10 +110,12 @@ export function renderCaptionWords(
   // Captions without word timings get the same proportional distribution the
   // import path uses, so word-driven modes (one-word/karaoke/progressive…)
   // animate instead of never finding an active word.
-  let words: RawWord[] =
-    caption.words?.length > 0
+  if (!hasNumericTiming(caption)) return []
+  const text = caption.text ?? caption.words?.map(w => w.text).join(' ') ?? ''
+  let words: (RawWord & NumericTiming)[] =
+    caption.words?.length && caption.words.every(hasNumericTiming)
       ? caption.words
-      : distributeWords(caption.text ?? '', caption.start, caption.end)
+      : distributeWords(text, caption.start, caption.end)
   if (!words.length && (caption.text ?? '').trim()) {
     // degenerate caption (end <= start): show the text as one static word
     words = [{ start: caption.start, end: caption.end, text: caption.text!.trim() }]
@@ -457,7 +460,7 @@ export function parseAss(content: string): {
   }
 
   /* captions: strip override tags, honor \k karaoke, drop drawing lines */
-  const captions: RawCaption[] = []
+  const captions: (RawCaption & NumericTiming)[] = []
   let sawKaraoke = false
   for (const d of dialogues) {
     if (/\\p[1-9]/.test(d.text)) continue // vector drawing, not text
@@ -592,7 +595,7 @@ function parseAssDialogueText(
     t = s1
   }
   const words: RawWord[] = []
-  let cur: RawWord | null = null
+  let cur: (RawWord & NumericTiming) | null = null
   for (const c of chars) {
     if (/\s/.test(c.ch)) {
       if (cur) {

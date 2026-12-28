@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useEditorContext } from '~/composables/useEditorContext'
 import type { DesignDoc, DesignLayer } from '~/utils/designer/types'
 import {
@@ -150,8 +150,8 @@ const templatesTotal = ref(0)
 const templatesHasMore = ref(false)
 const applyingSlug = ref('')
 const hoverSlug = ref('')
-const tplMenuEl = ref<HTMLElement | null>(null)
-const tplSentinel = ref<HTMLElement | null>(null)
+const tplMenuEl = shallowRef<HTMLElement | null>(null)
+const tplSentinel = shallowRef<HTMLElement | null>(null)
 let tplObserver: IntersectionObserver | null = null
 
 async function loadTemplates() {

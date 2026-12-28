@@ -117,6 +117,7 @@ export const videoItemSchema = imageItemSchema
     videoBegin: numOpt,
     videoEnd: numOpt,
     videoDuration: numOpt,
+    loop: boolOpt,
     volume: numOpt,
     speed: numOpt,
     transition: z.string().nullable().optional(),
@@ -359,29 +360,27 @@ export type RawProject = z.infer<typeof projectSchema>
 
 export type VisualDoc = RawVisualItem & { _id: string }
 export type AudioDoc = RawAudioItem & { _id: string }
-export type SceneDoc = Omit<RawScene, 'visuals' | 'audios'> & {
+// Preserve named fields alongside Zod's passthrough index. Omit on a
+// string-indexed object erases the individual properties' types.
+export type SceneDoc = {
+  [K in keyof RawScene as K extends 'visuals' | 'audios' ? never : K]: RawScene[K]
+} & {
   _id: string
   visuals: VisualDoc[]
   audios: AudioDoc[]
 }
 
-export interface ProjectDoc {
+export interface ProjectDoc extends Pick<RawProject,
+  'width' | 'height' | 'duration' | 'frameRate' | 'snapshotTime' | 'quality' | 'transparent'
+> {
   /** 'video' (default) | 'image' — drives the editor's image mode */
   type?: string
   name?: string
   resolution?: string
-  width?: number
-  height?: number
-  duration?: number | string
   durationMode?: 'auto' | 'fixed'
-  frameRate?: number
   backgroundColor?: string
   outputFormat?: string
   thumbnail?: string
-  /** image-only fields (see projectSchema) */
-  snapshotTime?: number
-  quality?: number
-  transparent?: boolean
   visuals: VisualDoc[]
   audios: AudioDoc[]
   subtitle?: RawSubtitle

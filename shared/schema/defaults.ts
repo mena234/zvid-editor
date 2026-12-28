@@ -22,11 +22,9 @@ export interface ResolvedDimensions {
 }
 
 /** Port of utils/resolutionResolver.ts semantics. */
-export function resolveProjectDimensions(p: {
-  resolution?: string
-  width?: number
-  height?: number
-}): ResolvedDimensions {
+export function resolveProjectDimensions(
+  p: Pick<ProjectDoc, 'resolution' | 'width' | 'height'>
+): ResolvedDimensions {
   const preset =
     p.resolution && p.resolution !== 'custom'
       ? RESOLUTION_PRESETS[p.resolution as ResolutionPreset]
@@ -40,8 +38,8 @@ export function resolveProjectDimensions(p: {
 
 /** Numeric-or-fallback: "{{placeholder}}" strings fall back to the default
  *  (the variables preview substitutes real numbers before layout math). */
-function asNum(v: unknown, fallback: number): number {
-  return typeof v === 'number' && !Number.isNaN(v) ? v : fallback
+export function asNum(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
 }
 
 export function resolveProjectDefaults(p: ProjectDoc) {

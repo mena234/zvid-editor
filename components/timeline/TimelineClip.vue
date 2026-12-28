@@ -187,7 +187,7 @@ function onMove(e: PointerEvent) {
       enterBegin: round3(nb),
       enterEnd: round3(Math.max(nb, g.t0.enterEnd + (g.t0.enterEnd > g.t0.enterBegin ? shift : 0))),
     }
-    if (isVideo) patch.videoBegin = round3(Math.max(0, g.videoBegin + shift * speed))
+    if (isVideo && props.item.loop !== true) patch.videoBegin = round3(Math.max(0, g.videoBegin + shift * speed))
     project.patchVisual(props.item._id, patch, false)
   } else if (g.mode === 'trim-r') {
     let ne = props.snap(g.t0.exitEnd + dt, props.item._id)
@@ -198,7 +198,7 @@ function onMove(e: PointerEvent) {
         Math.min(ne, g.t0.exitBegin < g.t0.exitEnd ? g.t0.exitBegin + (ne - g.t0.exitEnd) : ne)
       ),
     }
-    if (isVideo && g.videoEnd !== undefined) {
+    if (isVideo && props.item.loop !== true && g.videoEnd !== undefined) {
       patch.videoEnd = round3(g.videoBegin + (ne - g.t0.enterBegin) * speed)
     }
     project.patchVisual(props.item._id, patch, false)

@@ -5,7 +5,7 @@
  * Backblaze B2, which $fetch follows server-side. The httpOnly auth cookie is
  * forwarded as a Bearer token so premium items resolve for paid users.
  */
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (event): Promise<unknown> => {
   const { orchUrl } = useRuntimeConfig()
   const path = getRouterParam(event, 'path')
   const token = getCookie(event, 'auth_token')

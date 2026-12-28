@@ -1,8 +1,11 @@
 /** Which stock providers orch has API keys for, per media type. */
-export default defineEventHandler(async (event) => {
+import type { StockKind } from '~/stores/stock'
+
+type Providers = Record<StockKind, string[]>
+export default defineEventHandler(async (event): Promise<Providers> => {
   const { orchUrl } = useRuntimeConfig()
   try {
-    return await $fetch('/api/stock/providers', { baseURL: orchUrl })
+    return await $fetch<Providers>('/api/stock/providers', { baseURL: orchUrl })
   } catch (e: any) {
     if (e?.statusCode) {
       throw createError({

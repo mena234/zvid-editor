@@ -2,11 +2,13 @@
  * Proxy to orch's stock media search (/api/stock/search) so the browser only
  * ever talks to the editor origin — no CORS, no provider keys client-side.
  */
-export default defineEventHandler(async (event) => {
+import type { StockSearchResponse } from '~/stores/stock'
+
+export default defineEventHandler(async (event): Promise<StockSearchResponse> => {
   const { orchUrl } = useRuntimeConfig()
   const token = getCookie(event, 'auth_token')
   try {
-    return await $fetch('/api/stock/search', {
+    return await $fetch<StockSearchResponse>('/api/stock/search', {
       baseURL: orchUrl,
       query: getQuery(event),
       // Let orch select renditions against the authenticated user's plan.

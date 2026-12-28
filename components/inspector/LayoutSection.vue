@@ -17,7 +17,7 @@ function patch(p: Record<string, any>) {
   project.patchVisual(props.item._id, p)
 }
 
-function setWidth(v?: number) {
+function setWidth(v?: number | string) {
   const p: Record<string, any> = {
     width: v,
     resize: v !== undefined ? undefined : props.item.resize,

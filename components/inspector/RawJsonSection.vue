@@ -47,7 +47,7 @@ function apply() {
         .join('\n')
       return
     }
-    project.replaceVisual(props.item._id, parsed)
+    project.replaceVisual(props.item._id, res.data)
     dirty.value = false
     error.value = ''
     editor.notify('Element JSON applied', 'success')

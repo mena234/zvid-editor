@@ -9,6 +9,7 @@ import {
   SUBTITLE_SLIDE_DIRECTIONS,
 } from '~/shared/schema/constants'
 import { round3 } from '~/utils/time'
+import { hasNumericTiming } from '~/shared/schema/subtitle'
 
 const project = useProjectStore()
 const editor = useEditorStore()
@@ -48,14 +49,14 @@ function patchCaption(i: number, patch: Record<string, any>, redistribute = fals
   if (!c) return
   Object.assign(c, patch)
   if (redistribute) {
-    c.words = distributeWords(c.text ?? '', c.start, c.end)
+    c.words = hasNumericTiming(c) ? distributeWords(c.text ?? '', c.start, c.end) : []
   }
   project.commit()
 }
 
 function retimeWordsEvenly(i: number) {
   const c = captions.value[i]
-  if (!c) return
+  if (!c || !hasNumericTiming(c)) return
   c.words = distributeWords(
     c.text ?? c.words.map((w) => w.text).join(' '),
     c.start,
@@ -188,8 +189,14 @@ function patchActiveWord(patch: Record<string, string | number | undefined>) {
   patchStyles({ activeWord: Object.keys(next).length ? next : undefined })
 }
 
-function fmtT(v: number) {
-  return Math.round(v * 100) / 100
+function fmtT(v: number | string) {
+  return typeof v === 'number' ? Math.round(v * 100) / 100 : v
+}
+
+function selectCaption(i: number) {
+  editor.selectCaption(i)
+  const start = project.resolvedPreviewDoc.subtitle?.captions[i]?.start
+  if (typeof start === 'number') editor.seek(start + 0.01)
 }
 </script>
 
@@ -237,7 +244,7 @@ function fmtT(v: number) {
           :class="{ active: selectedIndex === i }"
           role="button"
           tabindex="0"
-          @click="editor.selectCaption(i); editor.seek(c.start + 0.01)"
+          @click="selectCaption(i)"
         >
           <span class="cap-time mono">{{ fmtT(c.start) }}–{{ fmtT(c.end) }}</span>
           <span class="cap-text">{{ c.text ?? c.words?.map((w) => w.text).join(' ') }}</span>
@@ -315,7 +322,7 @@ function fmtT(v: number) {
       <div class="word-head">
         <span class="hint">Word timings ({{ selected.words?.length ?? 0 }})</span>
         <span>
-          <button class="btn ghost sm" @click="retimeWordsEvenly(selectedIndex)">
+          <button class="btn ghost sm" :disabled="!hasNumericTiming(selected)" @click="retimeWordsEvenly(selectedIndex)">
             even retime
           </button>
           <button class="btn ghost sm" @click="splitCaption(selectedIndex)">split</button>
@@ -453,14 +460,14 @@ function fmtT(v: number) {
         <UiField label="Bold">
           <input
             type="checkbox"
-            :checked="styles.isBold ?? false"
+            :checked="styles.isBold === true"
             @change="patchStyles({ isBold: ($event.target as HTMLInputElement).checked || undefined })"
           />
         </UiField>
         <UiField label="Italic">
           <input
             type="checkbox"
-            :checked="styles.isItalic ?? false"
+            :checked="styles.isItalic === true"
             @change="patchStyles({ isItalic: ($event.target as HTMLInputElement).checked || undefined })"
           />
         </UiField>
@@ -523,7 +530,7 @@ function fmtT(v: number) {
             @update:model-value="
               patchStyles({
                 outline:
-                  $event && (styles.outline?.width ?? 0) > 0
+                  $event && typeof styles.outline?.width === 'number' && styles.outline.width > 0
                     ? { width: styles.outline?.width ?? 2, color: $event }
                     : styles.outline
                       ? { ...styles.outline, color: $event ?? '#000000' }

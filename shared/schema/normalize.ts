@@ -185,6 +185,7 @@ const VISUAL_KEY_ORDER = [
   'videoBegin',
   'videoEnd',
   'videoDuration',
+  'loop',
   'volume',
   'speed',
   'transition',
@@ -347,7 +348,8 @@ export function exportProject(doc: ProjectDoc): Record<string, any> {
   if (doc.type === 'image') {
     if (doc.snapshotTime !== undefined) out.snapshotTime = doc.snapshotTime
     if (doc.quality !== undefined) out.quality = doc.quality
-    if (doc.transparent === true) out.transparent = true
+    if (doc.transparent === true || typeof doc.transparent === 'string')
+      out.transparent = doc.transparent
   }
 
   if (doc.scenes?.length) {

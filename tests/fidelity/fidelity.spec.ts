@@ -67,6 +67,18 @@ test('video source math: trim offset shows the exact same frame', async ({ page 
   expect(results[0].score, 'see tests/fidelity/.artifacts/video-trim').toBeGreaterThan(0.9)
 })
 
+test('looped video matches the render before and after fractional wraps', async ({ page }) => {
+  const config = {
+    width: W, height: H, duration: 2, frameRate: 30, backgroundColor: '#111111',
+    visuals: [{
+      type: 'VIDEO', src: fx('clip.mp4'), width: W, height: H, volume: 0,
+      loop: true, videoBegin: 0.4, videoEnd: 1.05, speed: 1.5, enterBegin: 0.1, exitEnd: 1.8,
+    }],
+  }
+  const results = await compareVideoCase(page, 'video-loop', config, [3, 15, 16, 29, 49, 53, 54].map(f => f / 30))
+  for (const { t, score } of results) expect(score, `SSIM at ${t}`).toBeGreaterThan(0.9)
+})
+
 test('image project: still render matches the stage', async ({ page }) => {
   const config = {
     type: 'image',
