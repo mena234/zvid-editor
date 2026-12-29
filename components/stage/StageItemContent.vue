@@ -245,7 +245,9 @@ const sourceTime = computed(() => {
   return (props.item.videoBegin ?? 0) + elapsed * (props.item.speed ?? 1)
 })
 const exhausted = computed(() => !loop.value && seconds(sourceTime.value) >= seconds(sourceEnd.value))
-const targetMediaTime = computed(() => videoSeekTime(sourceTime.value, sourceEnd.value))
+const targetMediaTime = computed(() =>
+  videoSeekTime(sourceTime.value, sourceEnd.value, props.item.videoBegin)
+)
 
 const isItemVisible = computed(
   () => activeAt(props.time, timing.value.enterBegin, timing.value.exitEnd)

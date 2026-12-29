@@ -29,9 +29,10 @@ describe('browser video seek precision', () => {
     expect(videoSeekTime(-1)).toBe(0)
   })
   it('keeps trimmed seeks before the excluded frame even when its timestamp rounds down', () => {
-    expect(videoSeekTime(1.3, 1.3)).toBe(1.299999)
-    expect(videoSeekTime(2, 16 / 30)).toBe(0.533332)
-    expect(videoSeekTime(1.3 - 1e-9, 1.3)).toBe(1.299999)
+    expect(videoSeekTime(1.3, 1.3)).toBe(1.299)
+    expect(videoSeekTime(2, 16 / 30)).toBe(0.532333)
+    expect(videoSeekTime(1.3 - 1e-9, 1.3)).toBe(1.299)
+    expect(videoSeekTime(2, 1.3, 1.2995)).toBe(1.2995)
     expect(videoSeekTime(14 / 30, 16 / 30)).toBe(0.466667)
     expect(videoSeekTime(0, 0)).toBe(0)
   })
