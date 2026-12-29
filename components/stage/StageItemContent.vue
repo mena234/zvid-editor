@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activeAt, videoLoop, videoPhase } from '~/shared/schema/timing'
+import { activeAt, seconds, videoLoop, videoPhase } from '~/shared/schema/timing'
 import StageTimelineGif from './TimelineGif.vue'
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { VisualDoc } from '~/shared/schema/types'
@@ -234,15 +234,18 @@ const phase = computed(() => {
   const clock = editor.playing ? props.time : Math.floor(props.time * fps + 1e-7) / fps
   return videoPhase(loop.value, clock - timing.value.enterBegin)
 })
-const targetMediaTime = computed(() => {
-  if (type.value !== 'VIDEO') return 0
-  if (loop.value && phase.value) return videoSeekTime(loop.value.begin + phase.value.offset)
-  const vb = props.item.videoBegin ?? 0
-  const ve = props.item.videoEnd ?? Infinity
-  const speed = props.item.speed ?? 1
-  const t = vb + Math.max(0, props.time - timing.value.enterBegin) * speed
-  return videoSeekTime(clamp(t, vb, ve === Infinity ? t : ve))
+const sourceEnd = computed(() => {
+  if (loop.value) return loop.value.end
+  const duration = mediaLength.value ?? probeEntry.value?.duration
+  return Math.min(props.item.videoEnd ?? Infinity, duration && duration > 0 ? duration : Infinity)
 })
+const sourceTime = computed(() => {
+  if (loop.value && phase.value) return loop.value.begin + phase.value.offset
+  const elapsed = Math.max(0, props.time - timing.value.enterBegin)
+  return (props.item.videoBegin ?? 0) + elapsed * (props.item.speed ?? 1)
+})
+const exhausted = computed(() => !loop.value && seconds(sourceTime.value) >= seconds(sourceEnd.value))
+const targetMediaTime = computed(() => videoSeekTime(sourceTime.value, sourceEnd.value))
 
 const isItemVisible = computed(
   () => activeAt(props.time, timing.value.enterBegin, timing.value.exitEnd)
@@ -264,28 +267,26 @@ function syncVideo() {
   // The volume watcher runs before Vue replaces the plain source with its
   // CORS-enabled element. Wait for that ref before attaching a Web Audio node.
   if (amplifiedVideo.value && v.crossOrigin !== 'anonymous') return
-  const shouldPlay = editor.playing && isItemVisible.value
+  // The slot may outlast the source. Hold its last included picture silently
+  // until the slot ends or the user seeks back inside the selected range.
+  const shouldPlay = editor.playing && isItemVisible.value && !exhausted.value
   const wrapped = phase.value && phase.value.cycle !== lastCycle
   lastCycle = shouldPlay ? phase.value?.cycle : undefined
   v.playbackRate = clamp((props.item.speed ?? 1) * editor.playbackRate, 0.07, 16)
-  setPreviewVolume(v, props.item.volume ?? 1, editor.muted, shouldPlay)
+  setPreviewVolume(v, props.item.volume ?? 1, editor.muted || exhausted.value, shouldPlay)
+  const drift = Math.abs(v.currentTime - targetMediaTime.value)
+  // Frame stepping and restarting from a held frame must seek even one
+  // adjacent frame. Only allow the browser's timestamp rounding tolerance.
+  const tolerance = !shouldPlay || v.paused ? 0.000002 : loop.value ? 0.06 : 0.25
 
-  if (shouldPlay) {
-    // Seek explicitly at each wrap, even for trims shorter than the usual
-    // drift tolerance. HTML video.loop would repeat the whole asset.
-    if (wrapped || (loop.value && (v.ended || v.currentTime >= loop.value.end)) ||
-        Math.abs(v.currentTime - targetMediaTime.value) > (loop.value ? 0.06 : 0.25)) {
-      v.currentTime = targetMediaTime.value
-    }
-    if (v.paused) v.play().catch(() => {})
-  } else {
-    if (!v.paused) v.pause()
-    // Paused frame stepping must seek even one adjacent frame (30fps <40ms).
-    // Allow only the browser's microsecond timestamp rounding tolerance.
-    if (Math.abs(v.currentTime - targetMediaTime.value) > 0.000002) {
-      v.currentTime = targetMediaTime.value
-    }
+  if (!shouldPlay && !v.paused) v.pause()
+  // Neither a wrap nor a seek back from the excluded end may be skipped,
+  // even if the distance is smaller than the drift tolerance.
+  if (drift > tolerance || (exhausted.value && v.currentTime > targetMediaTime.value) ||
+      (shouldPlay && (wrapped || v.ended || v.currentTime >= sourceEnd.value))) {
+    v.currentTime = targetMediaTime.value
   }
+  if (shouldPlay && v.paused) v.play().catch(() => {})
 }
 
 watch([() => props.time, () => editor.playing, () => editor.muted, isItemVisible], () =>
