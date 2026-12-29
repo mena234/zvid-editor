@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { fx, loadProject, openEditor, resetMockOrch } from './helpers/app'
 
@@ -26,7 +28,8 @@ async function frame(page: Page) {
     ctx.drawImage(v, 0, 0)
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
     const hash = pixels.reduce((h, n) => (h * 31 + n) >>> 0, 0)
-    return { hash, time: v.currentTime, paused: v.paused, muted: v.muted }
+    const [red, green, blue] = ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data
+    return { hash, red, green, blue, time: v.currentTime, paused: v.paused, muted: v.muted }
   })
 }
 
@@ -34,6 +37,40 @@ test.beforeEach(async ({ page }) => {
   await resetMockOrch()
   await page.route(/^https:\/\//, route => route.abort())
   await openEditor(page)
+})
+
+test('all-keyframe MP4 holds green and never seeks to the excluded blue frame', async ({ page }, info) => {
+  // With this encoding Chromium can display the keyframe at 1.3 s even when
+  // currentTime says 1.299999. Check the actual colors of the decoded frame.
+  const path = info.outputPath('trim.mp4')
+  execFileSync('ffmpeg', [
+    '-y', '-v', 'error', '-f', 'lavfi', '-i',
+    "color=c=blue:s=320x180:r=30:d=1.6,drawbox=color=red:t=fill:enable='between(n,9,23)',drawbox=color=lime:t=fill:enable='between(n,24,38)'",
+    '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '1', path,
+  ])
+  const data = readFileSync(path)
+  const src = new URL('/qa-trim.mp4', page.url()).href
+  await page.route(src, route => {
+    const offset = Number(route.request().headers().range?.match(/^bytes=(\d+)/)?.[1] ?? 0)
+    return route.fulfill({
+      status: 206, contentType: 'video/mp4', body: data.subarray(offset),
+      headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${offset}-${data.length - 1}/${data.length}` },
+    })
+  })
+  await loadProject(page, {
+    ...project, duration: 2, frameRate: 30,
+    visuals: [{ ...video, src, volume: 0, videoBegin: 0.3, videoEnd: 1.3, videoDuration: 1.6, exitEnd: 2 }],
+  })
+  await seek(page, 0.2)
+  await expect.poll(async () => (await frame(page))?.red).toBeGreaterThan(200)
+  for (const playing of [false, true]) {
+    await seek(page, 1.19, playing)
+    if (playing) await page.waitForFunction(() => (window as any).__zvidTest.editor.playhead > 1.3)
+    await expect.poll(async () => {
+      const picture = await frame(page)
+      return picture && picture.green > 200 && picture.blue < 40 && picture.paused
+    }).toBe(true)
+  }
 })
 
 for (const trim of [
